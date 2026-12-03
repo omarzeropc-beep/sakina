@@ -28,6 +28,7 @@ flutter:
     - assets/adhkar.json
     - assets/hadith.json
     - assets/sounds.json
+    - assets/adhan_catalog.json
   fonts:
     - family: AmiriQuran
       fonts:

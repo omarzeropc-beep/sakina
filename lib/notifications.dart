@@ -30,19 +30,24 @@ Future<Set<String>> availableSounds() async => {
 NotificationDetails _details(String id, String name, [String? sound]) =>
     NotificationDetails(
         android: AndroidNotificationDetails(
-      sound == null ? id : '${id}_$sound',
+      sound == null ? id : '${id}_${sound.split('/').last}',
       name,
       importance: Importance.max,
       priority: Priority.high,
-      sound: sound == null ? null : RawResourceAndroidNotificationSound(sound),
+      sound: sound == null
+          ? null
+          : sound.startsWith('content:')
+              ? UriAndroidNotificationSound(sound)
+              : RawResourceAndroidNotificationSound(sound),
       audioAttributesUsage: sound == null
           ? AudioAttributesUsage.notification
           : AudioAttributesUsage.alarm,
     ));
 
 String? _adhanSound(Set<String> sounds, AppSettings s, {bool fajr = false}) {
-  if (fajr && sounds.contains(s.fajrMuezzin)) return s.fajrMuezzin;
-  return sounds.contains(s.muezzin) ? s.muezzin : null;
+  bool usable(String v) => v.startsWith('content:') || sounds.contains(v);
+  if (fajr && usable(s.fajrMuezzin)) return s.fajrMuezzin;
+  return usable(s.muezzin) ? s.muezzin : null;
 }
 
 Future<void> testAdhan(AppSettings settings, {bool fajr = false}) async {

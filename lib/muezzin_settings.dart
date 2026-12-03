@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'adhan_library.dart';
 import 'notifications.dart';
 import 'settings.dart';
 
@@ -21,13 +22,24 @@ class MuezzinSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder(
-      future: availableSounds(),
+      future: Future.wait([availableSounds(), downloadedAdhans()]),
       builder: (context, snapshot) {
-        final sounds = snapshot.data ?? const <String>{};
+        final sounds =
+            (snapshot.data?[0] as Set<String>?) ?? const <String>{};
+        final saved = (snapshot.data?[1] as List<DownloadedAdhan>?) ??
+            const <DownloadedAdhan>[];
+        final names = {
+          ..._labels,
+          for (final d in saved) d.uri: d.name,
+        };
 
         Widget picker(String title, String prefix, String value,
             ValueChanged<String> onChanged, bool fajr) {
-          final found = sounds.where((k) => k.startsWith(prefix)).toList();
+          final found = [
+            ...sounds.where((k) => k.startsWith(prefix)),
+            for (final d in saved)
+              if (d.fajr == fajr) d.uri,
+          ];
           return ListTile(
             title: Text(title),
             subtitle: DropdownButton<String>(
@@ -35,7 +47,7 @@ class MuezzinSettings extends StatelessWidget {
               value: found.contains(value) ? value : null,
               items: [
                 for (final k in found)
-                  DropdownMenuItem(value: k, child: Text(_labels[k] ?? k)),
+                  DropdownMenuItem(value: k, child: Text(names[k] ?? k, overflow: TextOverflow.ellipsis)),
               ],
               onChanged: (v) => onChanged(v!),
             ),
@@ -48,6 +60,12 @@ class MuezzinSettings extends StatelessWidget {
         }
 
         return Column(children: [
+          FilledButton.icon(
+            icon: const Icon(Icons.library_music),
+            label: const Text('مكتبة الأذان'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => AdhanLibraryPage(settings: settings))),
+          ),
           picker('أذان الصلوات', 'adhan_', settings.muezzin,
               settings.setMuezzin, false),
           picker('أذان الفجر', 'fajr_', settings.fajrMuezzin,
