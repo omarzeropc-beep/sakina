@@ -36,7 +36,7 @@ Future<void> reschedule(AppSettings settings) async {
       body,
       tz.TZDateTime.from(time, tz.UTC),
       _details(channel, channelName),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     );
   }
 

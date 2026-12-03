@@ -14,6 +14,9 @@ permissions = ''.join(
     for p in ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED',
               'WAKE_LOCK', 'VIBRATE', 'FOREGROUND_SERVICE',
               'FOREGROUND_SERVICE_MEDIA_PLAYBACK'])
+permissions += '    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n'
+permissions += ('    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" '
+                'android:maxSdkVersion="32"/>\n')
 text = text.replace('    <application', permissions + '    <application', 1)
 
 widgets = ''.join(f'''
