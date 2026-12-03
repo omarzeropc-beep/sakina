@@ -40,16 +40,20 @@ NotificationDetails _details(String id, String name, [String? sound]) =>
           : AudioAttributesUsage.alarm,
     ));
 
-String? _adhanSound(Set<String> sounds, String muezzin, {bool fajr = false}) {
-  if (fajr && sounds.contains('adhan_fajr')) return 'adhan_fajr';
-  return sounds.contains(muezzin) ? muezzin : null;
+String? _adhanSound(Set<String> sounds, AppSettings s, {bool fajr = false}) {
+  if (fajr && sounds.contains(s.fajrMuezzin)) return s.fajrMuezzin;
+  return sounds.contains(s.muezzin) ? s.muezzin : null;
 }
 
-Future<void> testAdhan(AppSettings settings) async {
-  final sound = _adhanSound(await availableSounds(), settings.muezzin);
+Future<void> testAdhan(AppSettings settings, {bool fajr = false}) async {
+  final sound =
+      _adhanSound(await availableSounds(), settings, fajr: fajr);
+  await _plugin.cancel(2000);
   await _plugin.show(2000, 'تجربة صوت الأذان', settings.city.name,
       _details('adhan', 'الأذان', sound));
 }
+
+Future<void> stopTest() => _plugin.cancel(2000);
 
 /// يعيد جدولة تنبيهات الأسبوع القادم. أصوات الأذان تضاف لاحقاً.
 Future<void> reschedule(AppSettings settings) async {
@@ -80,7 +84,7 @@ Future<void> reschedule(AppSettings settings) async {
       if (settings.adhanAlerts) {
         await at(p.time, 'حان الآن موعد أذان ${p.name}', settings.city.name,
             'adhan', 'الأذان',
-            _adhanSound(sounds, settings.muezzin, fajr: p.name == 'الفجر'));
+            _adhanSound(sounds, settings, fajr: p.name == 'الفجر'));
       }
       if (settings.iqamaAlerts) {
         await at(p.time.add(Duration(minutes: settings.iqamaMinutes)),

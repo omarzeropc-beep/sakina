@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+
+import 'notifications.dart';
+import 'settings.dart';
+
+const _labels = {
+  'adhan_khalaf_1': 'أحمد خلف (1)',
+  'adhan_khalaf_2': 'أحمد خلف (2)',
+  'adhan_prophet_mosque': 'المسجد النبوي',
+  'adhan_sabah_fakhri': 'صباح فخري',
+  'adhan_azan_andrewler': 'أندرولر',
+  'adhan_beautiful_adhan': 'آدم',
+  'fajr_khalaf_fajr': 'أحمد خلف',
+  'fajr_malmo_fajr': 'مسجد مالمو',
+};
+
+class MuezzinSettings extends StatelessWidget {
+  const MuezzinSettings({super.key, required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: availableSounds(),
+      builder: (context, snapshot) {
+        final sounds = snapshot.data ?? const <String>{};
+
+        Widget picker(String title, String prefix, String value,
+            ValueChanged<String> onChanged, bool fajr) {
+          final found = sounds.where((k) => k.startsWith(prefix)).toList();
+          return ListTile(
+            title: Text(title),
+            subtitle: DropdownButton<String>(
+              isExpanded: true,
+              value: found.contains(value) ? value : null,
+              items: [
+                for (final k in found)
+                  DropdownMenuItem(value: k, child: Text(_labels[k] ?? k)),
+              ],
+              onChanged: (v) => onChanged(v!),
+            ),
+            trailing: IconButton(
+              tooltip: 'جرّب',
+              icon: const Icon(Icons.volume_up),
+              onPressed: () => testAdhan(settings, fajr: fajr),
+            ),
+          );
+        }
+
+        return Column(children: [
+          picker('أذان الصلوات', 'adhan_', settings.muezzin,
+              settings.setMuezzin, false),
+          picker('أذان الفجر', 'fajr_', settings.fajrMuezzin,
+              settings.setFajrMuezzin, true),
+          TextButton.icon(
+            icon: const Icon(Icons.stop),
+            label: const Text('إيقاف التجربة'),
+            onPressed: stopTest,
+          ),
+          const ExpansionTile(
+            title: Text('حقوق التسجيلات'),
+            childrenPadding: EdgeInsets.all(12),
+            children: [
+              Text(
+                'Ahmed Khalaf (CC BY 4.0) • ejaz215, Prophet\'s Mosque '
+                '(CC BY 3.0) • Islamic Center Malmö (CC BY 3.0) • Andrewler '
+                '(CC BY-SA 4.0) • Adam-synagda (CC0) • Sabah Fakhri (Public '
+                'domain, Wikimedia Commons).\nConverted to MP3, normalised and '
+                'trimmed. Via github.com/andoria43/andoria-adhan-content and '
+                'Wikimedia Commons.',
+                textDirection: TextDirection.ltr,
+              ),
+            ],
+          ),
+        ]);
+      },
+    );
+  }
+}

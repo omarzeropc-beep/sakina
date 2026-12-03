@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'notifications.dart';
+import 'muezzin_settings.dart';
 import 'settings.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -82,44 +82,7 @@ class SettingsPage extends StatelessWidget {
           value: settings.salawatAlerts,
           onChanged: (v) => settings.setFlag('salawat', v),
         ),
-        FutureBuilder(
-          future: availableSounds(),
-          builder: (context, snapshot) {
-            const labels = {
-              'adhan_1': 'المؤذن الأول',
-              'adhan_2': 'المؤذن الثاني',
-              'adhan_3': 'المؤذن الثالث',
-            };
-            final found = labels.keys
-                .where((k) => snapshot.data?.contains(k) ?? false)
-                .toList();
-            if (found.isEmpty) {
-              return const ListTile(
-                  title: Text('صوت المؤذن'),
-                  subtitle: Text('لم تُضف ملفات الأذان بعد'));
-            }
-            return Column(children: [
-              ListTile(
-                title: const Text('صوت المؤذن'),
-                trailing: DropdownButton<String>(
-                  value: found.contains(settings.muezzin)
-                      ? settings.muezzin
-                      : null,
-                  items: [
-                    for (final k in found)
-                      DropdownMenuItem(value: k, child: Text(labels[k]!)),
-                  ],
-                  onChanged: (v) => settings.setMuezzin(v!),
-                ),
-              ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.volume_up),
-                label: const Text('جرّب الأذان'),
-                onPressed: () => testAdhan(settings),
-              ),
-            ]);
-          },
-        ),
+        MuezzinSettings(settings: settings),
         const SizedBox(height: 16),
         const Text('مميزات قريباً'),
         const Card(
