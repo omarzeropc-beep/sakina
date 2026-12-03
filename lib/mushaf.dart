@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:quran/quran.dart' as quran;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,81 +13,139 @@ class MushafPage extends StatefulWidget {
   State<MushafPage> createState() => _MushafPageState();
 }
 
+/// فهرس السور.
 class _MushafPageState extends State<MushafPage> {
-  PageController? _controller;
-  late SharedPreferences _prefs;
-  int _page = 1;
-  bool _bars = true;
+  SharedPreferences? _prefs;
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      if (!mounted) return;
-      setState(() {
-        _prefs = p;
-        _page = p.getInt(_pageKey) ?? 1;
-        _controller = PageController(initialPage: _page - 1);
-      });
+      if (mounted) setState(() => _prefs = p);
+    });
+  }
+
+  Future<void> _open(int page) async {
+    // التنقل الرئيسي حتى يختفي الشريط السفلي أثناء القراءة.
+    await Navigator.of(context, rootNavigator: true)
+        .push(MaterialPageRoute<void>(builder: (_) => _Reader(page)));
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _prefs?.getInt(_pageKey);
+    final wird = _prefs?.getInt(_wirdKey);
+    final surahs = [
+      for (var s = 1; s <= 114; s++)
+        if (quran.getSurahNameArabic(s).contains(_query)) s,
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('المصحف الشريف')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            if (last != null)
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.history),
+                  label: Text('آخر قراءة ($last)'),
+                  onPressed: () => _open(last),
+                ),
+              ),
+            if (last != null && wird != null) const SizedBox(width: 8),
+            if (wird != null)
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.bookmark),
+                  label: Text('وردي ($wird)'),
+                  onPressed: () => _open(wird),
+                ),
+              ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextField(
+            decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search), hintText: 'ابحث عن سورة'),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: surahs.length,
+            itemBuilder: (context, i) {
+              final s = surahs[i];
+              return ListTile(
+                leading: CircleAvatar(child: Text('$s')),
+                title: Text('سورة ${quran.getSurahNameArabic(s)}',
+                    style: const TextStyle(
+                        fontFamily: 'AmiriQuran', fontSize: 20)),
+                trailing: Text('ص ${quran.getPageNumber(s, 1)}'),
+                onTap: () => _open(quran.getPageNumber(s, 1)),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Reader extends StatefulWidget {
+  const _Reader(this.initialPage);
+  final int initialPage;
+
+  @override
+  State<_Reader> createState() => _ReaderState();
+}
+
+class _ReaderState extends State<_Reader> {
+  late final _controller = PageController(initialPage: widget.initialPage - 1);
+  late int _page = widget.initialPage;
+  SharedPreferences? _prefs;
+  bool _bars = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SharedPreferences.getInstance().then((p) {
+      p.setInt(_pageKey, _page);
+      if (mounted) setState(() => _prefs = p);
     });
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _controller.dispose();
     super.dispose();
-  }
-
-  void _go(int page) => _controller!.jumpToPage(page - 1);
-
-  Future<void> _index() async {
-    final page = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.8,
-        child: ListView.builder(
-          itemCount: 114,
-          itemBuilder: (context, i) => ListTile(
-            leading: CircleAvatar(child: Text('${i + 1}')),
-            title: Text('سورة ${quran.getSurahNameArabic(i + 1)}'),
-            trailing: Text('ص ${quran.getPageNumber(i + 1, 1)}'),
-            onTap: () =>
-                Navigator.pop(context, quran.getPageNumber(i + 1, 1)),
-          ),
-        ),
-      ),
-    );
-    if (page != null) _go(page);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_controller == null) return const Scaffold();
-    final wird = _prefs.getInt(_wirdKey);
+    final wird = _prefs?.getInt(_wirdKey);
     return Scaffold(
       appBar: _bars
           ? AppBar(title: const Text('المصحف الشريف'), actions: [
               IconButton(
-                  tooltip: 'الفهرس',
-                  icon: const Icon(Icons.list),
-                  onPressed: _index),
-              IconButton(
                 tooltip: 'حفظ وردي هنا',
                 icon: Icon(
                     wird == _page ? Icons.bookmark : Icons.bookmark_border),
-                onPressed: () =>
-                    _prefs.setInt(_wirdKey, _page).then((_) => setState(() {})),
-              ),
-              IconButton(
-                tooltip: 'الذهاب إلى وردي',
-                icon: const Icon(Icons.auto_stories),
-                onPressed: wird == null ? null : () => _go(wird),
+                onPressed: () async {
+                  await _prefs?.setInt(_wirdKey, _page);
+                  if (mounted) setState(() {});
+                },
               ),
             ])
           : null,
       body: SafeArea(
         child: GestureDetector(
+          // لمسة تُظهر الأدوات أو تخفيها.
           onTap: () => setState(() => _bars = !_bars),
           // سياق التطبيق RTL، فتقليب الصفحات يكون كالمصحف.
           child: PageView.builder(
@@ -94,7 +153,7 @@ class _MushafPageState extends State<MushafPage> {
             itemCount: quran.totalPagesCount,
             onPageChanged: (i) {
               setState(() => _page = i + 1);
-              _prefs.setInt(_pageKey, _page);
+              _prefs?.setInt(_pageKey, _page);
             },
             itemBuilder: (_, i) => _QuranPage(i + 1),
           ),
@@ -109,7 +168,7 @@ class _MushafPageState extends State<MushafPage> {
                     max: 604,
                     value: _page.toDouble(),
                     label: '$_page',
-                    onChanged: (v) => _go(v.round()),
+                    onChanged: (v) => _controller.jumpToPage(v.round() - 1),
                   ),
                 ),
                 Padding(
@@ -174,6 +233,10 @@ class _QuranPage extends StatelessWidget {
             style: style,
           ),
         ],
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text('$page'),
+        ),
       ]),
     );
   }

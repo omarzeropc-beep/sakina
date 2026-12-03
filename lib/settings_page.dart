@@ -8,7 +8,9 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return Scaffold(
+      appBar: AppBar(title: const Text('الضبط')),
+      body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const Text('المدينة'),
@@ -82,7 +84,17 @@ class SettingsPage extends StatelessWidget {
         const Card(
           child: ListTile(title: Text('صوت المؤذن'), trailing: Text('قريباً')),
         ),
+        const SizedBox(height: 16),
+        const Text('مميزات قريباً'),
+        const Card(
+          child: ListTile(title: Text('القبلة'), trailing: Text('قريباً')),
+        ),
+        const Card(
+          child:
+              ListTile(title: Text('كتب إسلامية'), trailing: Text('قريباً')),
+        ),
       ],
+    ),
     );
   }
 }

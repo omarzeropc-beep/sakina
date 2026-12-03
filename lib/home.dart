@@ -6,42 +6,7 @@ import 'dates.dart';
 import 'hadith.dart';
 import 'prayer_card.dart';
 import 'prayers.dart';
-import 'sections.dart';
 import 'settings.dart';
-import 'settings_page.dart';
-
-class Shell extends StatefulWidget {
-  const Shell({super.key, required this.settings});
-  final AppSettings settings;
-
-  @override
-  State<Shell> createState() => _ShellState();
-}
-
-class _ShellState extends State<Shell> {
-  int _index = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('سكينة'), centerTitle: true),
-      body: switch (_index) {
-        0 => HomePage(settings: widget.settings),
-        1 => const SectionsPage(),
-        _ => SettingsPage(settings: widget.settings),
-      },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.grid_view), label: 'الأقسام'),
-          NavigationDestination(icon: Icon(Icons.settings), label: 'الضبط'),
-        ],
-      ),
-    );
-  }
-}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.settings});
@@ -77,7 +42,9 @@ class _HomePageState extends State<HomePage> {
         next.time.difference(previous.time).inSeconds;
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
+    return Scaffold(
+      appBar: AppBar(title: const Text('سكينة'), centerTitle: true),
+      body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(
@@ -115,6 +82,7 @@ class _HomePageState extends State<HomePage> {
               textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
         ),
       ],
+    ),
     );
   }
 }

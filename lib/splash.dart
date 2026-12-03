@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'home.dart';
 import 'settings.dart';
+import 'shell.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.settings});
