@@ -50,8 +50,15 @@ class AppSettings extends ChangeNotifier {
   bool get salawatAlerts => _prefs.getBool('salawat') ?? false;
   int get iqamaMinutes => _prefs.getInt('iqamaMinutes') ?? 15;
 
+  String get muezzin => _prefs.getString('muezzin') ?? 'adhan_1';
+
+  Future<void> setMuezzin(String value) async {
+    await _prefs.setString('muezzin', value);
+    notifyListeners();
+  }
+
   String get scheduleSignature =>
-      '${city.name} $adhanAlerts $iqamaAlerts $salawatAlerts $iqamaMinutes';
+      '$muezzin ${city.name} $adhanAlerts $iqamaAlerts $salawatAlerts $iqamaMinutes';
 
   Future<void> setFlag(String key, bool value) async {
     await _prefs.setBool(key, value);

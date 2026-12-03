@@ -1,4 +1,5 @@
 """يضيف الصلاحيات والخدمات والودجيت إلى مشروع أندرويد المولّد."""
+import json
 import pathlib
 import shutil
 
@@ -99,3 +100,18 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 ''')
+
+# ملفات الصوت: sounds/ -> res/raw
+raw = res / 'raw'
+raw.mkdir(exist_ok=True)
+names = []
+for f in sorted(pathlib.Path('sounds').iterdir()):
+    if f.suffix.lower() in ('.mp3', '.ogg', '.wav'):
+        name = f.stem.lower()
+        shutil.copy(f, raw / (name + f.suffix.lower()))
+        names.append(name)
+# حتى لا يحذفها تقليص الموارد
+(raw / 'keep.xml').write_text(
+    '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/*"/>')
+pathlib.Path('assets/sounds.json').write_text(json.dumps(names))
+print('sounds:', names)

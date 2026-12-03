@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -16,18 +19,48 @@ Future<void> initNotifications() async {
   await android?.requestNotificationsPermission();
 }
 
-NotificationDetails _details(String id, String name) => NotificationDetails(
-    android: AndroidNotificationDetails(id, name,
-        importance: Importance.max, priority: Priority.high));
+/// أسماء ملفات الصوت المضمّنة وقت البناء.
+Future<Set<String>> availableSounds() async => {
+      ...(jsonDecode(await rootBundle.loadString('assets/sounds.json'))
+          as List)
+          .cast<String>(),
+    };
+
+// صوت قناة أندرويد لا يتغير بعد إنشائها، لذلك لكل صوت قناة.
+NotificationDetails _details(String id, String name, [String? sound]) =>
+    NotificationDetails(
+        android: AndroidNotificationDetails(
+      sound == null ? id : '${id}_$sound',
+      name,
+      importance: Importance.max,
+      priority: Priority.high,
+      sound: sound == null ? null : RawResourceAndroidNotificationSound(sound),
+      audioAttributesUsage: sound == null
+          ? AudioAttributesUsage.notification
+          : AudioAttributesUsage.alarm,
+    ));
+
+String? _adhanSound(Set<String> sounds, String muezzin, {bool fajr = false}) {
+  if (fajr && sounds.contains('adhan_fajr')) return 'adhan_fajr';
+  return sounds.contains(muezzin) ? muezzin : null;
+}
+
+Future<void> testAdhan(AppSettings settings) async {
+  final sound = _adhanSound(await availableSounds(), settings.muezzin);
+  await _plugin.show(2000, 'تجربة صوت الأذان', settings.city.name,
+      _details('adhan', 'الأذان', sound));
+}
 
 /// يعيد جدولة تنبيهات الأسبوع القادم. أصوات الأذان تضاف لاحقاً.
 Future<void> reschedule(AppSettings settings) async {
   await _plugin.cancelAll();
+  final sounds = await availableSounds();
+  String? has(String name) => sounds.contains(name) ? name : null;
   final now = DateTime.now();
   var id = 0;
 
   Future<void> at(DateTime time, String title, String body, String channel,
-      String channelName) async {
+      String channelName, String? sound) async {
     id++;
     if (!time.isAfter(now)) return;
     await _plugin.zonedSchedule(
@@ -35,7 +68,7 @@ Future<void> reschedule(AppSettings settings) async {
       title,
       body,
       tz.TZDateTime.from(time, tz.UTC),
-      _details(channel, channelName),
+      _details(channel, channelName, sound),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     );
   }
@@ -46,11 +79,13 @@ Future<void> reschedule(AppSettings settings) async {
       if (p.name == 'الشروق') continue;
       if (settings.adhanAlerts) {
         await at(p.time, 'حان الآن موعد أذان ${p.name}', settings.city.name,
-            'adhan', 'الأذان');
+            'adhan', 'الأذان',
+            _adhanSound(sounds, settings.muezzin, fajr: p.name == 'الفجر'));
       }
       if (settings.iqamaAlerts) {
         await at(p.time.add(Duration(minutes: settings.iqamaMinutes)),
-            'إقامة صلاة ${p.name}', 'قم إلى صلاتك', 'iqama', 'الإقامة');
+            'إقامة صلاة ${p.name}', 'قم إلى صلاتك', 'iqama', 'الإقامة',
+            has('iqama'));
       }
     }
   }
@@ -61,7 +96,7 @@ Future<void> reschedule(AppSettings settings) async {
       'صلِّ على محمد',
       'اللهم صل وسلم على نبينا محمد',
       RepeatInterval.hourly,
-      _details('salawat', 'الصلاة على النبي'),
+      _details('salawat', 'الصلاة على النبي', has('salawat')),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
