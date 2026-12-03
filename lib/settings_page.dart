@@ -53,6 +53,32 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 24),
+        SwitchListTile(
+          title: const Text('تنبيه الأذان'),
+          value: settings.adhanAlerts,
+          onChanged: (v) => settings.setFlag('adhan', v),
+        ),
+        SwitchListTile(
+          title: const Text('تنبيه الإقامة'),
+          value: settings.iqamaAlerts,
+          onChanged: (v) => settings.setFlag('iqama', v),
+        ),
+        ListTile(
+          title: const Text('الإقامة بعد الأذان'),
+          trailing: DropdownButton<int>(
+            value: settings.iqamaMinutes,
+            items: [
+              for (final m in [5, 10, 15, 20, 25])
+                DropdownMenuItem(value: m, child: Text('$m دقيقة')),
+            ],
+            onChanged: (v) => settings.setIqamaMinutes(v!),
+          ),
+        ),
+        SwitchListTile(
+          title: const Text('تذكير الصلاة على النبي كل ساعة'),
+          value: settings.salawatAlerts,
+          onChanged: (v) => settings.setFlag('salawat', v),
+        ),
         const Card(
           child: ListTile(title: Text('صوت المؤذن'), trailing: Text('قريباً')),
         ),

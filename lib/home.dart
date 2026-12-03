@@ -1,25 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:hijri/hijri_calendar.dart';
 
+import 'dates.dart';
+import 'hadith.dart';
 import 'prayer_card.dart';
 import 'prayers.dart';
 import 'sections.dart';
 import 'settings.dart';
 import 'settings_page.dart';
-
-const _weekdays = [
-  'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'
-];
-const _months = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
-];
-const _hijriMonths = [
-  'محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى',
-  'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'
-];
 
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.settings});
@@ -86,16 +75,14 @@ class _HomePageState extends State<HomePage> {
     final remaining = next.time.difference(now);
     final progress = now.difference(previous.time).inSeconds /
         next.time.difference(previous.time).inSeconds;
-    final hijri = HijriCalendar.fromDate(now);
     final scheme = Theme.of(context).colorScheme;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          '${_weekdays[now.weekday - 1]} • '
-          '${hijri.hDay} ${_hijriMonths[hijri.hMonth - 1]} ${hijri.hYear} هـ • '
-          '${now.day} ${_months[now.month - 1]} ${now.year} م',
+          '${weekdays[now.weekday - 1]} • ${hijriText(now)} • '
+          '${gregorianText(now)}',
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
@@ -121,13 +108,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.menu_book),
-            title: Text('حديث اليوم'),
-            subtitle: Text('قريباً من صحيح البخاري'),
-          ),
-        ),
+        const HadithCard(),
         const Padding(
           padding: EdgeInsets.all(24),
           child: Text('صدقة جارية لأبي وأمي وزوجتي وأهلي',

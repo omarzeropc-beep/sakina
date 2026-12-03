@@ -45,6 +45,24 @@ class AppSettings extends ChangeNotifier {
 
   Color get color => themeColors[_prefs.getInt('color') ?? 0];
 
+  bool get adhanAlerts => _prefs.getBool('adhan') ?? true;
+  bool get iqamaAlerts => _prefs.getBool('iqama') ?? true;
+  bool get salawatAlerts => _prefs.getBool('salawat') ?? false;
+  int get iqamaMinutes => _prefs.getInt('iqamaMinutes') ?? 15;
+
+  String get scheduleSignature =>
+      '${city.name} $adhanAlerts $iqamaAlerts $salawatAlerts $iqamaMinutes';
+
+  Future<void> setFlag(String key, bool value) async {
+    await _prefs.setBool(key, value);
+    notifyListeners();
+  }
+
+  Future<void> setIqamaMinutes(int value) async {
+    await _prefs.setInt('iqamaMinutes', value);
+    notifyListeners();
+  }
+
   Future<void> setCity(String name) async {
     await _prefs.setString('city', name);
     notifyListeners();

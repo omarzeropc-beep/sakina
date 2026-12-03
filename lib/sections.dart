@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'adhkar.dart';
+import 'audio.dart';
+import 'calendar.dart';
+import 'mushaf.dart';
+
 class SectionsPage extends StatelessWidget {
   const SectionsPage({super.key});
 
   static const _groups = <String, List<(String, String, IconData)>>{
     'الأذكار': [
       ('التسبيح', 'عدّاد الذكر', Icons.radio_button_checked),
-      ('أذكار الصباح', 'ورد الصباح', Icons.wb_sunny_outlined),
-      ('أذكار المساء', 'ورد المساء', Icons.nightlight_outlined),
+      ('الصباح والمساء', 'الورد اليومي', Icons.wb_twilight),
       ('بعد الصلاة', 'أذكار الصلاة', Icons.mosque_outlined),
       ('حصن المسلم', 'مكتبة الأذكار', Icons.shield_outlined),
     ],
@@ -54,9 +58,22 @@ class SectionsPage extends StatelessWidget {
                   ),
                   child: InkWell(
                     onTap: () {
-                      if (title == 'التسبيح') {
-                        Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => const TasbihPage()));
+                      final page = switch (title) {
+                        'التسبيح' => const TasbihPage(),
+                        'حصن المسلم' => const HisnPage(),
+                        'المصحف' => const MushafPage(),
+                        'الإذاعة' => const RadioPage(),
+                        'التلاوات' => const RecitersPage(),
+                        'التاريخ' => const CalendarPage(),
+                        _ => null,
+                      };
+                      if (page != null) {
+                        Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => page));
+                      } else if (title == 'بعد الصلاة') {
+                        openCategory(context, afterPrayerId);
+                      } else if (group.key == 'الأذكار') {
+                        openCategory(context, morningEveningId);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text('$title: قريباً')));

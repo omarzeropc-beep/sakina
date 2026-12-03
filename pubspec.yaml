@@ -1,7 +1,7 @@
 name: sakina
 description: سكينة - صلاة وورد وأذكار
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.5.0
@@ -14,6 +14,20 @@ dependencies:
   adhan: ^2.0.0+1
   hijri: ^3.0.0
   shared_preferences: ^2.3.0
+  quran: ^1.4.1
+  http: ^1.2.0
+  just_audio: ^0.10.4
+  just_audio_background: ^0.0.1-beta.17
+  share_plus: ^11.0.0
+  flutter_local_notifications: ^19.0.0
+  timezone: ^0.10.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/adhkar.json
+    - assets/hadith.json
+  fonts:
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
