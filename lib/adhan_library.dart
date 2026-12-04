@@ -9,9 +9,9 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio.dart';
+import 'notifications.dart';
 import 'settings.dart';
 
-const _channel = MethodChannel('sakina/sounds');
 const _key = 'downloaded_adhans';
 
 class DownloadedAdhan {
@@ -40,7 +40,7 @@ Future<DownloadedAdhan> _download(String url, String name, bool fajr) async {
   final file = File('${Directory.systemTemp.path}/$fileName');
   await file.writeAsBytes(res.bodyBytes);
   try {
-    final uri = await _channel.invokeMethod<String>(
+    final uri = await native.invokeMethod<String>(
         'register', {'path': file.path, 'name': fileName});
     final item = DownloadedAdhan(uri!, name, fajr, url);
     final prefs = await SharedPreferences.getInstance();

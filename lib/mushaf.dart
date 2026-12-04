@@ -161,7 +161,9 @@ class _ReaderState extends State<_Reader> {
       ),
       bottomNavigationBar: _bars
           ? SafeArea(
-              child: Row(children: [
+              child: SizedBox(
+                height: 56,
+                child: Row(children: [
                 Expanded(
                   child: Slider(
                     min: 1,
@@ -175,7 +177,8 @@ class _ReaderState extends State<_Reader> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text('$_page'),
                 ),
-              ]),
+                ]),
+              ),
             )
           : null,
     );

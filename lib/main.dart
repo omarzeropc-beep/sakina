@@ -23,11 +23,13 @@ Future<void> main() async {
   await initNotifications();
   await reschedule(settings);
   await saveWidgetData(settings);
+  await native.invokeMethod('updateWidgets');
   settings.addListener(() async {
     if (settings.scheduleSignature == signature) return;
     signature = settings.scheduleSignature;
     await reschedule(settings);
     await saveWidgetData(settings);
+    await native.invokeMethod('updateWidgets');
   });
 }
 

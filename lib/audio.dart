@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:quran/quran.dart' as quran;
+import 'package:shared_preferences/shared_preferences.dart';
 
 final player = AudioPlayer();
 
@@ -29,117 +30,273 @@ Future<void> _play(
   }
 }
 
-AudioSource _source(String url, String title, String artist) => AudioSource.uri(
+UriAudioSource _source(String url, String title, String artist) => AudioSource.uri(
     Uri.parse(url),
     tag: MediaItem(id: url, title: title, artist: artist));
 
-/// قائمة من الإنترنت مع بحث ومشغل أسفلها.
-class _ListScreen extends StatefulWidget {
-  const _ListScreen(
-      {required this.title,
-      required this.path,
-      required this.dataKey,
-      required this.onTap});
-  final String title;
-  final String path;
-  final String dataKey;
-  final void Function(BuildContext, List<dynamic>, int) onTap;
+const _cairoName = 'إذاعة القرآن الكريم من القاهرة';
+const _cairoUrl = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
+const _favKey = 'favorite_reciters';
+
+Widget _error(VoidCallback retry) => Center(
+      child: FilledButton(
+          onPressed: retry, child: const Text('تعذر التحميل، أعد المحاولة')),
+    );
+
+Widget _search(ValueChanged<String> onChanged) => Padding(
+      padding: const EdgeInsets.all(12),
+      child: TextField(
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search),
+          hintText: 'بحث',
+          filled: true,
+          border: OutlineInputBorder(
+              borderSide: BorderSide.none,
+              borderRadius: BorderRadius.circular(28)),
+        ),
+        onChanged: onChanged,
+      ),
+    );
+
+class RadioPage extends StatefulWidget {
+  const RadioPage({super.key});
 
   @override
-  State<_ListScreen> createState() => _ListScreenState();
+  State<RadioPage> createState() => _RadioPageState();
 }
 
-class _ListScreenState extends State<_ListScreen> {
-  late Future<List<dynamic>> _future = _fetch(widget.path, widget.dataKey);
+class _RadioPageState extends State<RadioPage> {
+  late Future<List<dynamic>> _future = _fetch('radios', 'radios');
   String _query = '';
+
+  void _listen(String url, String name) =>
+      _play(context, [_source(url, name, 'إذاعة')], 0);
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: const Text('إذاعة القرآن الكريم')),
       bottomNavigationBar: const PlayerBar(),
-      body: FutureBuilder(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: FilledButton(
-                onPressed: () => setState(
-                    () => _future = _fetch(widget.path, widget.dataKey)),
-                child: const Text('تعذر التحميل، أعد المحاولة'),
-              ),
-            );
-          }
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final items = snapshot.data!
-              .where((e) => (e['name'] as String).contains(_query))
-              .toList();
-          return Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search), hintText: 'بحث'),
-                onChanged: (v) => setState(() => _query = v),
+      body: Column(children: [
+        // إذاعة القاهرة ثابتة في الأعلى.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Material(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(24),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: () => _listen(_cairoUrl, _cairoName),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(children: [
+                  Icon(Icons.radio, size: 40, color: scheme.onPrimary),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(_cairoName,
+                        style: TextStyle(
+                            color: scheme.onPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                  Icon(Icons.play_circle_fill,
+                      size: 48, color: scheme.onPrimary),
+                ]),
               ),
             ),
-            Expanded(
-              child: ListView.builder(
+          ),
+        ),
+        _search((v) => setState(() => _query = v)),
+        Expanded(
+          child: FutureBuilder(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _error(() =>
+                    setState(() => _future = _fetch('radios', 'radios')));
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final items = snapshot.data!
+                  .where((e) => (e['name'] as String).contains(_query))
+                  .toList();
+              return ListView.builder(
                 itemCount: items.length,
-                itemBuilder: (context, i) => ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.mic)),
-                  title: Text(items[i]['name'] as String),
-                  onTap: () => widget.onTap(context, items, i),
+                itemBuilder: (context, i) => Card(
+                  margin:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.sensors)),
+                    title: Text(items[i]['name'] as String),
+                    trailing: const Icon(Icons.play_arrow),
+                    onTap: () => _listen(items[i]['url'] as String,
+                        items[i]['name'] as String),
+                  ),
                 ),
-              ),
-            ),
-          ]);
-        },
-      ),
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }
 
-class RadioPage extends StatelessWidget {
-  const RadioPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => _ListScreen(
-        title: 'إذاعة القرآن الكريم',
-        path: 'radios',
-        dataKey: 'radios',
-        onTap: (context, items, i) => _play(
-            context,
-            [_source(items[i]['url'], items[i]['name'], 'إذاعة')],
-            0),
-      );
-}
-
-class RecitersPage extends StatelessWidget {
+class RecitersPage extends StatefulWidget {
   const RecitersPage({super.key});
 
   @override
-  Widget build(BuildContext context) => _ListScreen(
-        title: 'التلاوات القرآنية',
-        path: 'reciters',
-        dataKey: 'reciters',
-        onTap: (context, items, i) => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => _ReciterPage(items[i]))),
-      );
+  State<RecitersPage> createState() => _RecitersPageState();
 }
 
-class _ReciterPage extends StatelessWidget {
+class _RecitersPageState extends State<RecitersPage> {
+  late Future<List<dynamic>> _future = _fetch('reciters', 'reciters');
+  Set<String> _favorites = {};
+  bool _onlyFavorites = false;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) {
+        setState(() => _favorites = {...?p.getStringList(_favKey)});
+      }
+    });
+  }
+
+  Future<void> _toggle(String id) async {
+    setState(() => _favorites.remove(id) || _favorites.add(id));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_favKey, _favorites.toList());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('القراء')),
+      bottomNavigationBar: const PlayerBar(),
+      body: Column(children: [
+        _search((v) => setState(() => _query = v)),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('كل القراء')),
+            ButtonSegment(value: true, label: Text('المفضلة')),
+          ],
+          selected: {_onlyFavorites},
+          onSelectionChanged: (s) => setState(() => _onlyFavorites = s.first),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: FutureBuilder(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _error(() => setState(
+                    () => _future = _fetch('reciters', 'reciters')));
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final items = snapshot.data!
+                  .where((e) =>
+                      (e['name'] as String).contains(_query) &&
+                      (!_onlyFavorites || _favorites.contains('${e['id']}')))
+                  .toList();
+              if (items.isEmpty) {
+                return const Center(child: Text('لا توجد نتائج'));
+              }
+              return GridView.builder(
+                padding: const EdgeInsets.all(12),
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 0.95),
+                itemCount: items.length,
+                itemBuilder: (context, i) {
+                  final r = items[i];
+                  final name = r['name'] as String;
+                  final favorite = _favorites.contains('${r['id']}');
+                  return Card(
+                    margin: EdgeInsets.zero,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => _ReciterPage(r))),
+                      child: Stack(children: [
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 34,
+                                    backgroundColor: scheme.primaryContainer,
+                                    child: Text(name.characters.first,
+                                        style: TextStyle(
+                                            fontSize: 28,
+                                            color:
+                                                scheme.onPrimaryContainer)),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(name,
+                                      maxLines: 2,
+                                      textAlign: TextAlign.center,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold)),
+                                ]),
+                          ),
+                        ),
+                        PositionedDirectional(
+                          top: 0,
+                          end: 0,
+                          child: IconButton(
+                            tooltip: 'المفضلة',
+                            icon: Icon(
+                                favorite ? Icons.star : Icons.star_border,
+                                color: favorite ? Colors.amber : null),
+                            onPressed: () => _toggle('${r['id']}'),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ReciterPage extends StatefulWidget {
   const _ReciterPage(this.reciter);
   final dynamic reciter;
 
   @override
+  State<_ReciterPage> createState() => _ReciterPageState();
+}
+
+class _ReciterPageState extends State<_ReciterPage> {
+  int _moshaf = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final moshaf = reciter['moshaf'][0];
+    final all = widget.reciter['moshaf'] as List;
+    final moshaf = all[_moshaf];
     final surahs =
         (moshaf['surah_list'] as String).split(',').map(int.parse).toList();
-    final name = reciter['name'] as String;
+    final name = widget.reciter['name'] as String;
     final sources = [
       for (final s in surahs)
         _source('${moshaf['server']}${s.toString().padLeft(3, '0')}.mp3',
@@ -148,15 +305,59 @@ class _ReciterPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(name)),
       bottomNavigationBar: const PlayerBar(),
-      body: ListView.builder(
-        itemCount: surahs.length,
-        itemBuilder: (context, i) => ListTile(
-          leading: CircleAvatar(child: Text('${surahs[i]}')),
-          title: Text('سورة ${quran.getSurahNameArabic(surahs[i])}'),
-          trailing: const Icon(Icons.play_arrow),
-          onTap: () => _play(context, sources, i),
+      body: Column(children: [
+        if (all.length > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: DropdownButton<int>(
+              isExpanded: true,
+              value: _moshaf,
+              items: [
+                for (var i = 0; i < all.length; i++)
+                  DropdownMenuItem(
+                      value: i,
+                      child: Text(all[i]['name'] as String,
+                          overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (v) => setState(() => _moshaf = v!),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: FilledButton.icon(
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('تشغيل الكل'),
+            onPressed: () => _play(context, sources, 0),
+          ),
         ),
-      ),
+        Expanded(
+          child: StreamBuilder(
+            stream: player.sequenceStateStream,
+            builder: (context, state) {
+              final playing =
+                  (state.data?.currentSource?.tag as MediaItem?)?.id;
+              return ListView.builder(
+                itemCount: surahs.length,
+                itemBuilder: (context, i) {
+                  final active =
+                      playing == (sources[i].tag as MediaItem).id;
+                  return ListTile(
+                    selected: active,
+                    leading: CircleAvatar(child: Text('${surahs[i]}')),
+                    title: Text(
+                        'سورة ${quran.getSurahNameArabic(surahs[i])}',
+                        style: const TextStyle(
+                            fontFamily: 'AmiriQuran', fontSize: 19)),
+                    trailing: Icon(
+                        active ? Icons.graphic_eq : Icons.play_circle_outline),
+                    onTap: () => _play(context, sources, i),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

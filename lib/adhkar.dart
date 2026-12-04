@@ -72,47 +72,102 @@ class DhikrPage extends StatefulWidget {
 
 class _DhikrPageState extends State<DhikrPage> {
   late final List<int> _done = List.filled(widget.category.items.length, 0);
+  double _size = 21;
 
   @override
   Widget build(BuildContext context) {
     final items = widget.category.items;
     final scheme = Theme.of(context).colorScheme;
+    var finished = 0;
+    for (var i = 0; i < items.length; i++) {
+      if (_done[i] >= items[i].count) finished++;
+    }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.category.title)),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          final left = items[i].count - _done[i];
-          return Card(
-            clipBehavior: Clip.antiAlias,
-            color: left <= 0 ? scheme.primaryContainer : null,
-            child: InkWell(
-              onTap: left <= 0
-                  ? null
-                  : () {
-                      HapticFeedback.lightImpact();
-                      setState(() => _done[i]++);
-                    },
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(children: [
-                  Text(items[i].text,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontFamily: 'AmiriQuran', fontSize: 20, height: 2)),
-                  const SizedBox(height: 12),
-                  CircleAvatar(
-                    child: left <= 0
-                        ? const Icon(Icons.check)
-                        : Text('$left'),
-                  ),
-                ]),
+      appBar: AppBar(title: Text(widget.category.title), actions: [
+        IconButton(
+          tooltip: 'حجم الخط',
+          icon: const Icon(Icons.format_size),
+          onPressed: () =>
+              setState(() => _size = _size >= 29 ? 17 : _size + 4),
+        ),
+        IconButton(
+          tooltip: 'إعادة',
+          icon: const Icon(Icons.refresh),
+          onPressed: () =>
+              setState(() => _done.fillRange(0, _done.length, 0)),
+        ),
+      ]),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(children: [
+            Expanded(
+              child: LinearProgressIndicator(
+                value: items.isEmpty ? 0 : finished / items.length,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
-          );
-        },
-      ),
+            const SizedBox(width: 10),
+            Text('$finished / ${items.length}'),
+          ]),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: items.length,
+            itemBuilder: (context, i) {
+              final left = items[i].count - _done[i];
+              final done = left <= 0;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(
+                      color:
+                          done ? scheme.primary : scheme.outlineVariant),
+                ),
+                child: InkWell(
+                  onTap: done
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          setState(() => _done[i]++);
+                        },
+                  child: Column(children: [
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text(items[i].text,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontFamily: 'AmiriQuran',
+                              fontSize: _size,
+                              height: 2)),
+                    ),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      color: done
+                          ? scheme.primary
+                          : scheme.primaryContainer,
+                      child: Text(
+                        done ? '✓ تم' : 'اضغط للعد • المتبقي $left',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: done
+                                ? scheme.onPrimary
+                                : scheme.onPrimaryContainer),
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

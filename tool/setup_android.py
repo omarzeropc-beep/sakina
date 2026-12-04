@@ -40,8 +40,10 @@ services = '''
         <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
         </receiver>
-        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
-        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+        <service android:name=".AdhanService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name=".AlarmReceiver" android:exported="false"/>
+        <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
@@ -55,51 +57,7 @@ for f in pathlib.Path('native').glob('*.kt'):
     shutil.copy(f, kotlin / f.name)
 
 res = main / 'res'
-(res / 'layout').mkdir(exist_ok=True)
-(res / 'xml').mkdir(exist_ok=True)
-(res / 'drawable').mkdir(exist_ok=True)
-(res / 'drawable/widget_bg.xml').write_text(
-    '<shape xmlns:android="http://schemas.android.com/apk/res/android">'
-    '<solid android:color="#F0103D35"/><corners android:radius="22dp"/></shape>')
-
-ANDROID = 'xmlns:android="http://schemas.android.com/apk/res/android"'
-
-
-def view(tag, ident, size, color='#FFFFFF', extra=''):
-    return (f'<{tag} android:id="@+id/{ident}" android:layout_width="match_parent" '
-            f'android:layout_height="wrap_content" android:gravity="center" '
-            f'android:textSize="{size}sp" android:textColor="{color}" {extra}/>')
-
-
-clock = view('TextClock', 'clock', 30, extra='android:format12Hour="h:mm a" android:format24Hour="HH:mm"')
-layouts = {
-    'widget_prayer': (250, 180, clock + view('TextView', 'title', 15, '#E8C77A') + view('TextView', 'body', 14)),
-    'widget_next': (110, 110, clock + view('TextView', 'title', 16, '#E8C77A') + view('TextView', 'body', 14)),
-    'widget_date': (180, 90, view('TextView', 'title', 18, '#E8C77A') + view('TextView', 'body', 14)),
-    'widget_hadith': (250, 180, view('TextView', 'title', 16, '#E8C77A') +
-                      view('TextView', 'body', 13, extra='android:maxLines="12" android:ellipsize="end"')),
-    'widget_radio': (110, 60, view('TextView', 'title', 16, '#E8C77A') + view('TextView', 'body', 13)),
-}
-for name, (width, height, children) in layouts.items():
-    (res / f'layout/{name}.xml').write_text(
-        f'<LinearLayout {ANDROID} android:id="@+id/root" android:layout_width="match_parent" '
-        'android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" '
-        f'android:padding="10dp" android:background="@drawable/widget_bg">{children}</LinearLayout>')
-    (res / f'xml/{name}.xml').write_text(
-        f'<appwidget-provider {ANDROID} android:minWidth="{width}dp" android:minHeight="{height}dp" '
-        'android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000" '
-        f'android:initialLayout="@layout/{name}"/>')
-
-gradle = app / 'build.gradle.kts'
-gradle.write_text(gradle.read_text() + '''
-android {
-    compileOptions { isCoreLibraryDesugaringEnabled = true }
-}
-
-dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-}
-''')
+shutil.copytree('native/res', res, dirs_exist_ok=True)
 
 # ملفات الصوت: sounds/ -> res/raw
 raw = res / 'raw'

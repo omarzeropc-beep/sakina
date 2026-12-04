@@ -7,6 +7,7 @@ import 'hadith.dart';
 import 'prayer_card.dart';
 import 'prayers.dart';
 import 'settings.dart';
+import 'times_list.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.settings});
@@ -47,11 +48,27 @@ class _HomePageState extends State<HomePage> {
       body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          '${weekdays[now.weekday - 1]} • ${hijriText(now)} • '
-          '${gregorianText(now)}',
-          textAlign: TextAlign.center,
-        ),
+        Row(children: [
+          for (final (top, bottom) in [
+            (weekdays[now.weekday - 1], gregorianText(now)),
+            ('التاريخ الهجري', hijriText(now)),
+          ])
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(children: [
+                    Text(top, style: TextStyle(color: scheme.primary)),
+                    FittedBox(
+                      child: Text(bottom,
+                          style:
+                              const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
         const SizedBox(height: 12),
         NextPrayerCard(
           city: city.name,
@@ -61,20 +78,7 @@ class _HomePageState extends State<HomePage> {
           color: widget.settings.color,
         ),
         const SizedBox(height: 12),
-        Card(
-          child: Column(
-            children: [
-              for (final p in prayersFor(city, now))
-                ListTile(
-                  selected: p.name == next.name,
-                  selectedTileColor: scheme.primaryContainer,
-                  title: Text(p.name),
-                  trailing: Text(formatTime(p.time),
-                      style: const TextStyle(fontSize: 16)),
-                ),
-            ],
-          ),
-        ),
+        TimesList(prayers: prayersFor(city, now), next: next),
         const HadithCard(),
         const Padding(
           padding: EdgeInsets.all(24),

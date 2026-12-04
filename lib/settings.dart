@@ -29,6 +29,10 @@ const themeColors = <Color>[
   Color(0xFF6B3FA0),
   Color(0xFF8A5A2B),
   Color(0xFF9B2C4B),
+  Color(0xFF00695C),
+  Color(0xFF283593),
+  Color(0xFF455A64),
+  Color(0xFFB26A00),
 ];
 
 class AppSettings extends ChangeNotifier {
@@ -40,8 +44,9 @@ class AppSettings extends ChangeNotifier {
         orElse: () => cities.first,
       );
 
-  ThemeMode get themeMode =>
-      ThemeMode.values[_prefs.getInt('mode') ?? ThemeMode.system.index];
+  ThemeMode get themeMode => _prefs.getInt('mode') == ThemeMode.dark.index
+      ? ThemeMode.dark
+      : ThemeMode.light;
 
   Color get color => themeColors[_prefs.getInt('color') ?? 0];
 

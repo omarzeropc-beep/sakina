@@ -14,22 +14,53 @@ import com.ryanheise.audioservice.AudioServiceActivity
 class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sakina/sounds")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sakina/native")
             .setMethodCallHandler { call, result ->
-                val path = call.argument<String>("path")
-                val name = call.argument<String>("name")
-                if (call.method != "register" || path == null || name == null) {
-                    result.notImplemented()
-                } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    result.error("unsupported", "Android 10+", null)
-                } else {
-                    try {
-                        result.success(register(File(path), name))
-                    } catch (e: Exception) {
-                        result.error("failed", e.message, null)
+                fun arg(name: String) = call.argument<String>(name) ?: ""
+                try {
+                    when (call.method) {
+                        "register" -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                            result.error("unsupported", "Android 10+", null)
+                        } else {
+                            result.success(register(File(arg("path")), arg("name")))
+                        }
+                        "schedule" -> {
+                            Alarms.schedule(this, arg("items"))
+                            result.success(null)
+                        }
+                        "play" -> {
+                            Alarms.play(this, arg("title"), arg("body"), arg("sound"))
+                            result.success(null)
+                        }
+                        "stop" -> {
+                            stopService(Intent(this, AdhanService::class.java))
+                            result.success(null)
+                        }
+                        "permission" -> {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+                            }
+                            result.success(null)
+                        }
+                        "updateWidgets" -> {
+                            updateAllWidgets(this)
+                            result.success(null)
+                        }
+                        "pinWidget" -> result.success(pinWidget(arg("name")))
+                        else -> result.notImplemented()
                     }
+                } catch (e: Exception) {
+                    result.error("failed", e.message, null)
                 }
             }
+    }
+
+    private fun pinWidget(name: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val manager = AppWidgetManager.getInstance(this)
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        val provider = ComponentName(packageName, "$packageName.$name")
+        return manager.requestPinAppWidget(provider, null, null)
     }
 
     // يضع الملف في مكتبة أصوات الإشعارات حتى يقرأه النظام.
@@ -51,17 +82,6 @@ class MainActivity : AudioServiceActivity() {
     // تحديث الودجيت عند الخروج من التطبيق.
     override fun onStop() {
         super.onStop()
-        val manager = AppWidgetManager.getInstance(this)
-        listOf(
-            PrayerWidget::class.java, NextPrayerWidget::class.java,
-            DateWidget::class.java, HadithWidget::class.java, RadioWidget::class.java
-        ).forEach {
-            val ids = manager.getAppWidgetIds(ComponentName(this, it))
-            sendBroadcast(
-                Intent(this, it)
-                    .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-            )
-        }
+        updateAllWidgets(this)
     }
 }

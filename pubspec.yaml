@@ -1,7 +1,7 @@
 name: sakina
 description: سكينة - صلاة وورد وأذكار
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ^3.5.0
@@ -19,8 +19,6 @@ dependencies:
   just_audio: ^0.10.4
   just_audio_background: ^0.0.1-beta.17
   share_plus: ^11.0.0
-  flutter_local_notifications: ^19.0.0
-  timezone: ^0.10.0
 
 flutter:
   uses-material-design: true

@@ -11,50 +11,67 @@ class AdhkarHome extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     void push(Widget page) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
-    final items = <(String, String, IconData, VoidCallback)>[
-      ('الصباح والمساء', 'الورد اليومي', Icons.wb_twilight,
+    final items = <(String, String, IconData, List<Color>, VoidCallback)>[
+      ('الصباح والمساء', 'ورد اليوم والليلة', Icons.wb_twilight,
+          const [Color(0xFFB26A00), Color(0xFF5D3200)],
           () => openCategory(context, morningEveningId)),
-      ('بعد الصلاة', 'أذكار الصلاة', Icons.mosque_outlined,
+      ('بعد الصلاة', 'أذكار دبر الصلوات', Icons.mosque_outlined,
+          [scheme.primary, Color.lerp(scheme.primary, Colors.black, 0.5)!],
           () => openCategory(context, afterPrayerId)),
-      ('حصن المسلم', 'مكتبة الأذكار', Icons.shield_outlined,
+      ('حصن المسلم', 'كل الأذكار والأدعية', Icons.shield_outlined,
+          const [Color(0xFF1D4E89), Color(0xFF0B2342)],
           () => push(const HisnPage())),
       ('التسبيح', 'عدّاد الذكر', Icons.radio_button_checked,
+          const [Color(0xFF6B3FA0), Color(0xFF32194F)],
           () => push(const TasbihPage())),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('الأذكار')),
-      body: GridView.count(
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
         children: [
-          for (final (title, subtitle, icon, onTap) in items)
-            Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22),
-                side: BorderSide(color: scheme.outlineVariant),
+          for (final (title, subtitle, icon, colors, onTap) in items)
+            Container(
+              height: 112,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                gradient: LinearGradient(colors: colors),
               ),
-              child: InkWell(
-                onTap: onTap,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: scheme.primaryContainer,
-                      child: Icon(icon,
-                          size: 30, color: scheme.onPrimaryContainer),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(title,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text(subtitle,
-                        style: TextStyle(
-                            fontSize: 12, color: scheme.onSurfaceVariant)),
-                  ],
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(26),
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: Colors.white24,
+                        child: Icon(icon,
+                            size: 32, color: const Color(0xFFE8C77A)),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold)),
+                            Text(subtitle,
+                                style:
+                                    const TextStyle(color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_left, color: Colors.white70),
+                    ]),
+                  ),
                 ),
               ),
             ),
