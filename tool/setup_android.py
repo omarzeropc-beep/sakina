@@ -13,7 +13,7 @@ text = text.replace('android:label="sakina"',
 
 permissions = ''.join(
     f'    <uses-permission android:name="android.permission.{p}"/>\n'
-    for p in ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED',
+    for p in ['INTERNET', 'USE_FULL_SCREEN_INTENT', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED',
               'WAKE_LOCK', 'VIBRATE', 'FOREGROUND_SERVICE',
               'FOREGROUND_SERVICE_MEDIA_PLAYBACK'])
 permissions += '    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n'
@@ -43,6 +43,9 @@ services = '''
         </receiver>
         <service android:name=".AdhanService" android:exported="false"
             android:foregroundServiceType="mediaPlayback"/>
+        <activity android:name=".AdhanActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
         <receiver android:name=".AlarmReceiver" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>

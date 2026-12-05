@@ -27,6 +27,20 @@ Future<void> testAdhan(AppSettings settings, {bool fajr = false}) async {
     'title': 'تجربة صوت الأذان',
     'body': settings.city.name,
     'sound': _adhanSound(await availableSounds(), settings, fajr: fajr),
+    'adhan': true,
+    'screen': settings.adhanScreen,
+    'quiet': false,
+  });
+}
+
+Future<void> testSalawat(bool soundOnly) async {
+  await native.invokeMethod('play', {
+    'title': 'صلِّ على محمد',
+    'body': 'اللهم صل وسلم على نبينا محمد',
+    'sound': (await availableSounds()).contains('salawat') ? 'salawat' : '',
+    'adhan': false,
+    'screen': false,
+    'quiet': soundOnly,
   });
 }
 
@@ -40,7 +54,7 @@ Future<void> reschedule(AppSettings settings) async {
   final items = <Map<String, Object>>[];
 
   void at(DateTime time, String title, String body, String sound,
-      {bool adhan = false}) {
+      {bool adhan = false, bool quiet = false}) {
     if (!time.isAfter(now)) return;
     items.add({
       'at': time.millisecondsSinceEpoch,
@@ -48,28 +62,41 @@ Future<void> reschedule(AppSettings settings) async {
       'body': body,
       'sound': sound,
       'adhan': adhan,
+      'screen': adhan && settings.adhanScreen,
+      'quiet': quiet,
     });
   }
 
   for (var day = 0; day < 7; day++) {
     final date = DateTime(now.year, now.month, now.day + day);
-    for (final p in prayersFor(settings.city, date)) {
-      if (p.name == 'الشروق') continue;
+    final prayers = prayersFor(settings.city, date)
+        .where((p) => p.name != 'الشروق')
+        .toList();
+    for (var i = 0; i < prayers.length; i++) {
+      final p = prayers[i];
       if (settings.adhanAlerts) {
         at(p.time, 'حان الآن موعد أذان ${p.name}', settings.city.name,
-            _adhanSound(sounds, settings, fajr: p.name == 'الفجر'),
+            _adhanSound(sounds, settings, fajr: i == 0),
             adhan: true);
       }
-      if (settings.iqamaAlerts) {
-        at(p.time.add(Duration(minutes: settings.iqamaMinutes)),
+      if (settings.iqamaEnabled(i)) {
+        at(p.time.add(Duration(minutes: settings.iqamaMinutes(i))),
             'إقامة صلاة ${p.name}', 'قم إلى صلاتك', has('iqama'));
       }
     }
-    // تذكير كل ساعة من ٩ صباحاً إلى ١٠ مساءً.
     if (settings.salawatAlerts) {
-      for (var hour = 9; hour <= 22; hour++) {
-        at(DateTime(date.year, date.month, date.day, hour), 'صلِّ على محمد',
-            'اللهم صل وسلم على نبينا محمد', has('salawat'));
+      // توزيع المرات على ساعات الاستيقاظ.
+      final start = settings.sleepEnabled ? settings.sleepTo : 0;
+      var length = settings.sleepEnabled
+          ? (settings.sleepFrom - settings.sleepTo + 1440) % 1440
+          : 1440;
+      if (length == 0) length = 1440;
+      for (var i = 0; i < settings.salawatCount; i++) {
+        final minute =
+            start + (length * (i + 0.5) / settings.salawatCount).floor();
+        at(DateTime(date.year, date.month, date.day, 0, minute),
+            'صلِّ على محمد', 'اللهم صل وسلم على نبينا محمد', has('salawat'),
+            quiet: settings.salawatSoundOnly);
       }
     }
   }

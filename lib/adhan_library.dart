@@ -128,33 +128,45 @@ class _AdhanLibraryPageState extends State<AdhanLibraryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final items = _all
-        .where((i) => (!_fajrOnly || i.fajr) && i.name.contains(_query))
+        .where((i) => i.fajr == _fajrOnly && i.name.contains(_query))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: Text('مكتبة الأذان (${items.length})')),
+      appBar: AppBar(title: const Text('اختيار صوت الأذان')),
       bottomNavigationBar: const PlayerBar(),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search), hintText: 'بحث'),
-                onChanged: (v) => setState(() => _query = v),
+          child: Column(children: [
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('أذان الصلوات')),
+                ButtonSegment(value: true, label: Text('أذان الفجر')),
+              ],
+              selected: {_fajrOnly},
+              onSelectionChanged: (s) => setState(() => _fajrOnly = s.first),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                'اضغط «استماع» للتجربة، ثم «اختيار» ليصبح '
+                '${_fajrOnly ? 'أذان الفجر' : 'أذان الصلوات'}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.primary),
               ),
             ),
-            const SizedBox(width: 8),
-            FilterChip(
-              label: const Text('الفجر'),
-              selected: _fajrOnly,
-              onSelected: (v) => setState(() => _fajrOnly = v),
+            TextField(
+              decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'ابحث باسم المؤذن'),
+              onChanged: (v) => setState(() => _query = v),
             ),
           ]),
         ),
         Expanded(
           child: ListView.builder(
+            padding: const EdgeInsets.all(12),
             itemCount: items.length,
             itemBuilder: (context, i) {
               final item = items[i];
@@ -164,26 +176,43 @@ class _AdhanLibraryPageState extends State<AdhanLibraryPage> {
                       (item.fajr
                           ? widget.settings.fajrMuezzin
                           : widget.settings.muezzin);
-              return ListTile(
-                leading: IconButton(
-                  tooltip: 'استماع',
-                  icon: const Icon(Icons.play_circle_outline),
-                  onPressed: () => _preview(item.url, item.name),
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                color: chosen ? scheme.primaryContainer : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(children: [
+                    Text(item.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.play_arrow),
+                            label: const Text('استماع'),
+                            onPressed: () => _preview(item.url, item.name),
+                          ),
+                          const SizedBox(width: 10),
+                          FilledButton.icon(
+                            icon: _busy.contains(item.url)
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                                : Icon(chosen
+                                    ? Icons.check_circle
+                                    : Icons.notifications_active),
+                            label: Text(chosen ? 'المختار حالياً' : 'اختيار'),
+                            onPressed: chosen || _busy.contains(item.url)
+                                ? null
+                                : () => _select(
+                                    item.url, item.name, item.fajr),
+                          ),
+                        ]),
+                  ]),
                 ),
-                title: Text(item.name),
-                subtitle: item.fajr ? const Text('أذان الفجر') : null,
-                trailing: _busy.contains(item.url)
-                    ? const CircularProgressIndicator()
-                    : IconButton(
-                        tooltip: 'اختيار',
-                        icon: Icon(chosen
-                            ? Icons.check_circle
-                            : uri != null
-                                ? Icons.circle_outlined
-                                : Icons.download),
-                        onPressed: () =>
-                            _select(item.url, item.name, item.fajr),
-                      ),
               );
             },
           ),

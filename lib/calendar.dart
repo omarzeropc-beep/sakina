@@ -51,16 +51,70 @@ class _CalendarPageState extends State<CalendarPage> {
       for (var y = h.hYear; y <= h.hYear + 1; y++)
         for (final (m, d, name) in _occasions)
           (name, HijriCalendar().hijriToGregorian(y, m, d)),
-    ].where((o) => !o.$2.isBefore(todayDate)).take(6);
+    ].where((o) => !o.$2.isBefore(todayDate)).take(6).toList();
+
+    const gold = Color(0xFFE8C77A);
+    DateTime dateOf(int day) =>
+        DateTime(firstDay.year, firstDay.month, firstDay.day + day - 1);
+
+    Widget cell(int day) {
+      final date = dateOf(day);
+      final isToday = DateUtils.isSameDay(date, today);
+      final other = _hijri ? date.day : HijriCalendar.fromDate(date).hDay;
+      final occasion = upcoming.any((o) => DateUtils.isSameDay(o.$2, date));
+      return Container(
+        margin: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: isToday
+              ? scheme.primary
+              : date.weekday == DateTime.friday
+                  ? scheme.primary.withValues(alpha: 0.1)
+                  : null,
+          borderRadius: BorderRadius.circular(12),
+          border: occasion ? Border.all(color: gold, width: 2) : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('$day',
+                style: TextStyle(
+                    fontSize: 17,
+                    height: 1.2,
+                    fontWeight: FontWeight.bold,
+                    color: isToday ? scheme.onPrimary : null)),
+            Text('$other',
+                style: TextStyle(
+                    fontSize: 10,
+                    height: 1.2,
+                    color: isToday ? gold : scheme.onSurfaceVariant)),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('التاريخ')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(hijriText(today),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall),
-        Text(gregorianText(today), textAlign: TextAlign.center),
-        const SizedBox(height: 16),
+      appBar: AppBar(title: const Text('التقويم')),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: LinearGradient(colors: [
+              scheme.primary,
+              Color.lerp(scheme.primary, Colors.black, 0.55)!,
+            ]),
+          ),
+          child: Column(children: [
+            Text(weekdays[today.weekday - 1],
+                style: const TextStyle(color: Colors.white70)),
+            Text(hijriText(today),
+                style: const TextStyle(
+                    color: gold, fontSize: 24, fontWeight: FontWeight.bold)),
+            Text(gregorianText(today),
+                style: const TextStyle(color: Colors.white)),
+          ]),
+        ),
+        const SizedBox(height: 14),
         SegmentedButton<bool>(
           segments: const [
             ButtonSegment(value: true, label: Text('هجري')),
@@ -72,47 +126,77 @@ class _CalendarPageState extends State<CalendarPage> {
             _offset = 0;
           }),
         ),
-        Row(children: [
-          IconButton(
-              icon: const Icon(Icons.chevron_left),
-              onPressed: () => setState(() => _offset--)),
-          Expanded(child: Text(title, textAlign: TextAlign.center)),
-          IconButton(
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () => setState(() => _offset++)),
-        ]),
-        GridView.count(
-          crossAxisCount: 7,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (final d in ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'])
-              Center(child: Text(d)),
-            for (var i = 0; i < blanks; i++) const SizedBox(),
-            for (var d = 1; d <= length; d++)
-              Center(
-                child: CircleAvatar(
-                  backgroundColor: DateUtils.isSameDay(
-                          DateTime(firstDay.year, firstDay.month,
-                              firstDay.day + d - 1),
-                          today)
-                      ? scheme.primaryContainer
-                      : Colors.transparent,
-                  child: Text('$d'),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(children: [
+              Row(children: [
+                IconButton(
+                    tooltip: 'السابق',
+                    icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                    onPressed: () => setState(() => _offset--)),
+                Expanded(
+                  child: Text(title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 19, fontWeight: FontWeight.bold)),
                 ),
+                IconButton(
+                    tooltip: 'التالي',
+                    icon: const Icon(Icons.arrow_forward_ios, size: 18),
+                    onPressed: () => setState(() => _offset++)),
+              ]),
+              GridView.count(
+                padding: EdgeInsets.zero,
+                crossAxisCount: 7,
+                childAspectRatio: 0.85,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  for (final d in ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس',
+                      'جمعة', 'سبت'])
+                    Center(
+                      child: FittedBox(
+                        child: Text(d,
+                            style: TextStyle(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  for (var i = 0; i < blanks; i++) const SizedBox(),
+                  for (var d = 1; d <= length; d++) cell(d),
+                ],
               ),
-          ],
+            ]),
+          ),
         ),
-        const Divider(),
-        const Text('المناسبات القادمة'),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Text('المناسبات القادمة',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        ),
         for (final (name, date) in upcoming)
           Card(
+            margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              title: Text(name),
+              leading: Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  '${DateUtils.dateOnly(date).difference(todayDate).inDays}\nيوم',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: scheme.onPrimary, height: 1.2),
+                ),
+              ),
+              title: Text(name,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text('${hijriText(date)}\n${gregorianText(date)}'),
-              trailing: Text(
-                  'بعد ${DateUtils.dateOnly(date).difference(todayDate).inDays}'
-                  ' يوم'),
             ),
           ),
         const Text('التواريخ الهجرية تقديرية وقد تختلف بحسب رؤية الهلال.',

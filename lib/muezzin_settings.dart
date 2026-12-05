@@ -15,6 +15,30 @@ const _labels = {
   'fajr_malmo_fajr': 'مسجد مالمو',
 };
 
+class MuezzinPage extends StatelessWidget {
+  const MuezzinPage({super.key, required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) => Scaffold(
+          appBar: AppBar(title: const Text('صوت الأذان')),
+          body: ListView(padding: const EdgeInsets.all(16), children: [
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('الصوت المختار هنا هو الذي يؤذن به التطبيق'),
+                subtitle: Text(
+                    'اختر من القائمة، أو افتح مكتبة الأذان لأصوات أكثر'),
+              ),
+            ),
+            MuezzinSettings(settings: settings),
+          ]),
+        ),
+      );
+}
+
 class MuezzinSettings extends StatelessWidget {
   const MuezzinSettings({super.key, required this.settings});
   final AppSettings settings;
@@ -62,7 +86,7 @@ class MuezzinSettings extends StatelessWidget {
         return Column(children: [
           FilledButton.icon(
             icon: const Icon(Icons.library_music),
-            label: const Text('مكتبة الأذان'),
+            label: const Text('مكتبة الأذان (اختيار أصوات أكثر)'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => AdhanLibraryPage(settings: settings))),
           ),

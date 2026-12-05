@@ -4,7 +4,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sakina/about_page.dart';
 import 'package:sakina/adhkar.dart';
+import 'package:sakina/adhkar_home.dart';
+import 'package:sakina/calendar.dart';
+import 'package:sakina/settings_sections.dart';
 import 'package:sakina/main.dart';
 import 'package:sakina/mushaf.dart';
 import 'package:sakina/settings.dart';
@@ -58,7 +62,15 @@ void main() {
   testWidgets('home', (t) => shot(t, 'home', (s) => HomePage(settings: s)));
   testWidgets('settings',
       (t) => shot(t, 'settings', (s) => SettingsPage(settings: s)));
-  for (final page in [2, 106, 587, 602, 604]) {
+  testWidgets('tasbih', (t) => shot(t, 'tasbih', (s) => const TasbihPage()));
+  testWidgets(
+      'calendar', (t) => shot(t, 'calendar', (s) => const CalendarPage()));
+  testWidgets('about', (t) => shot(t, 'about', (s) => const AboutPage()));
+  testWidgets('appearance',
+      (t) => shot(t, 'appearance', (s) => AppearancePage(settings: s)));
+  testWidgets('salawat',
+      (t) => shot(t, 'salawat', (s) => SalawatPage(settings: s)));
+  for (final page in [604]) {
     testWidgets('mushaf $page',
         (t) => shot(t, 'mushaf_$page', (s) => Scaffold(body: MushafSheet(page))));
   }

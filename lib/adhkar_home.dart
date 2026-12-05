@@ -21,7 +21,7 @@ class AdhkarHome extends StatelessWidget {
       ('حصن المسلم', 'كل الأذكار والأدعية', Icons.shield_outlined,
           const [Color(0xFF1D4E89), Color(0xFF0B2342)],
           () => push(const HisnPage())),
-      ('التسبيح', 'عدّاد الذكر', Icons.radio_button_checked,
+      ('التسبيح والاستغفار', 'عدّاد الذكر', Icons.radio_button_checked,
           const [Color(0xFF6B3FA0), Color(0xFF32194F)],
           () => push(const TasbihPage())),
     ];
@@ -81,6 +81,19 @@ class AdhkarHome extends StatelessWidget {
   }
 }
 
+const tasbihPhrases = [
+  'سبحان الله',
+  'الحمد لله',
+  'الله أكبر',
+  'لا إله إلا الله',
+  'أستغفر الله',
+  'أستغفر الله وأتوب إليه',
+  'سبحان الله وبحمده',
+  'سبحان الله العظيم',
+  'لا حول ولا قوة إلا بالله',
+  'اللهم صل وسلم على نبينا محمد',
+];
+
 class TasbihPage extends StatefulWidget {
   const TasbihPage({super.key});
 
@@ -89,31 +102,87 @@ class TasbihPage extends StatefulWidget {
 }
 
 class _TasbihPageState extends State<TasbihPage> {
-  int _count = 0;
+  final _counts = List.filled(tasbihPhrases.length, 0);
+  int _selected = 0;
+  int _target = 33;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final count = _counts[_selected];
+    final inRound = count == 0 ? 0 : (count - 1) % _target + 1;
     return Scaffold(
-      appBar: AppBar(title: const Text('التسبيح'), actions: [
+      appBar: AppBar(title: const Text('التسبيح والاستغفار'), actions: [
         IconButton(
           tooltip: 'تصفير',
           icon: const Icon(Icons.refresh),
-          onPressed: () => setState(() => _count = 0),
+          onPressed: () => setState(() => _counts[_selected] = 0),
         ),
       ]),
-      body: Center(
-        child: SizedBox.square(
-          dimension: 240,
-          child: FilledButton(
-            style: FilledButton.styleFrom(shape: const CircleBorder()),
-            onPressed: () {
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
+          children: [
+            for (var i = 0; i < tasbihPhrases.length; i++)
+              ChoiceChip(
+                label: Text(tasbihPhrases[i]),
+                selected: i == _selected,
+                onSelected: (_) => setState(() => _selected = i),
+              ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Text(tasbihPhrases[_selected],
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontFamily: 'AmiriQuran', fontSize: 28)),
+        const SizedBox(height: 16),
+        Center(
+          child: GestureDetector(
+            onTap: () {
               HapticFeedback.lightImpact();
-              setState(() => _count++);
+              setState(() => _counts[_selected]++);
+              if (_counts[_selected] % _target == 0) {
+                HapticFeedback.vibrate();
+              }
             },
-            child: Text('$_count', style: const TextStyle(fontSize: 64)),
+            child: SizedBox.square(
+              dimension: 230,
+              child: Stack(fit: StackFit.expand, children: [
+                CircularProgressIndicator(
+                  value: inRound / _target,
+                  strokeWidth: 10,
+                  backgroundColor: scheme.primary.withValues(alpha: 0.15),
+                ),
+                Container(
+                  margin: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                      color: scheme.primary, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Text('$count',
+                      style: TextStyle(
+                          fontSize: 64,
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onPrimary)),
+                ),
+              ]),
+            ),
           ),
         ),
-      ),
+        const SizedBox(height: 20),
+        Center(
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 33, label: Text('٣٣')),
+              ButtonSegment(value: 100, label: Text('١٠٠')),
+              ButtonSegment(value: 1000, label: Text('١٠٠٠')),
+            ],
+            selected: {_target},
+            onSelectionChanged: (s) => setState(() => _target = s.first),
+          ),
+        ),
+      ]),
     );
   }
 }

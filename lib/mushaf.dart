@@ -127,61 +127,141 @@ class _ReaderState extends State<_Reader> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final wird = _prefs?.getInt(_wirdKey);
-    return Scaffold(
-      appBar: _bars
-          ? AppBar(title: const Text('المصحف الشريف'), actions: [
-              IconButton(
-                tooltip: 'حفظ وردي هنا',
-                icon: Icon(
-                    wird == _page ? Icons.bookmark : Icons.bookmark_border),
-                onPressed: () async {
-                  await _prefs?.setInt(_wirdKey, _page);
-                  if (mounted) setState(() {});
-                },
-              ),
-            ])
-          : null,
-      body: SafeArea(
-        child: GestureDetector(
-          // لمسة تُظهر الأدوات أو تخفيها.
-          onTap: () => setState(() => _bars = !_bars),
-          // سياق التطبيق RTL، فتقليب الصفحات يكون كالمصحف.
-          child: PageView.builder(
-            controller: _controller,
-            itemCount: quran.totalPagesCount,
-            onPageChanged: (i) {
-              setState(() => _page = i + 1);
-              _prefs?.setInt(_pageKey, _page);
-            },
-            itemBuilder: (_, i) => MushafSheet(i + 1),
-          ),
+  Future<void> _toggleBookmark() async {
+    if (_prefs?.getInt(_wirdKey) == _page) {
+      await _prefs?.remove(_wirdKey);
+    } else {
+      await _prefs?.setInt(_wirdKey, _page);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _index() async {
+    final page = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.75,
+        child: ListView.builder(
+          itemCount: 114,
+          itemBuilder: (context, i) {
+            final start = quran.getPageNumber(i + 1, 1);
+            return ListTile(
+              leading: CircleAvatar(child: Text('${i + 1}')),
+              title: Text('سورة ${quran.getSurahNameArabic(i + 1)}',
+                  style: const TextStyle(
+                      fontFamily: 'AmiriQuran', fontSize: 20)),
+              trailing: Text('ص $start'),
+              onTap: () => Navigator.pop(context, start),
+            );
+          },
         ),
       ),
-      bottomNavigationBar: _bars
-          ? SafeArea(
-              child: SizedBox(
-                height: 56,
-                child: Row(children: [
-                Expanded(
-                  child: Slider(
-                    min: 1,
-                    max: 604,
-                    value: _page.toDouble(),
-                    label: '$_page',
-                    onChanged: (v) => _controller.jumpToPage(v.round() - 1),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text('$_page'),
-                ),
-                ]),
+    );
+    if (page != null) _controller.jumpToPage(page - 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = _prefs?.getInt(_wirdKey) == _page;
+    final surah = quran.getPageData(_page).first['surah'] as int;
+    const gold = Color(0xFFE8C77A);
+    const panel = Color(0xF20A3B36);
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => setState(() => _bars = !_bars),
+              // سياق التطبيق RTL، فتقليب الصفحات يكون كالمصحف.
+              child: PageView.builder(
+                controller: _controller,
+                itemCount: quran.totalPagesCount,
+                onPageChanged: (i) {
+                  setState(() => _page = i + 1);
+                  _prefs?.setInt(_pageKey, _page);
+                },
+                itemBuilder: (_, i) => MushafSheet(i + 1),
               ),
-            )
-          : null,
+            ),
+          ),
+          // شريط الحفظ على حافة الصفحة المحفوظة
+          if (saved && !_bars)
+            const PositionedDirectional(
+              top: -6,
+              end: 40,
+              child: IgnorePointer(
+                child: Icon(Icons.bookmark_rounded,
+                    size: 52, color: Color(0xFFB3261E)),
+              ),
+            ),
+          if (_bars) ...[
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: Material(
+                color: panel,
+                borderRadius: BorderRadius.circular(22),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: 'رجوع',
+                      color: Colors.white,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    Expanded(
+                      child: Column(children: [
+                        Text('سورة ${quran.getSurahNameArabic(surah)}',
+                            style: const TextStyle(
+                                fontFamily: 'AmiriQuran',
+                                fontSize: 22,
+                                color: gold)),
+                        Text('صفحة $_page',
+                            style: const TextStyle(color: Colors.white)),
+                      ]),
+                    ),
+                    IconButton(
+                      tooltip: 'علامة الحفظ',
+                      color: saved ? const Color(0xFFFF6B5E) : Colors.white,
+                      iconSize: 30,
+                      icon: Icon(saved
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_add_outlined),
+                      onPressed: _toggleBookmark,
+                    ),
+                    IconButton(
+                      tooltip: 'الفهرس',
+                      color: Colors.white,
+                      icon: const Icon(Icons.format_list_bulleted_rounded),
+                      onPressed: _index,
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 8,
+              left: 8,
+              right: 8,
+              child: Material(
+                color: panel,
+                borderRadius: BorderRadius.circular(22),
+                child: Slider(
+                  min: 1,
+                  max: 604,
+                  activeColor: gold,
+                  value: _page.toDouble(),
+                  label: '$_page',
+                  onChanged: (v) => _controller.jumpToPage(v.round() - 1),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }

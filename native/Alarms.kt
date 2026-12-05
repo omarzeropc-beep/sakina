@@ -9,12 +9,14 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
 import org.json.JSONArray
@@ -53,6 +55,9 @@ object Alarms {
                 .putExtra("title", item.getString("title"))
                 .putExtra("body", item.getString("body"))
                 .putExtra("sound", item.optString("sound"))
+                .putExtra("adhan", item.optBoolean("adhan"))
+                .putExtra("screen", item.optBoolean("screen"))
+                .putExtra("quiet", item.optBoolean("quiet"))
             val operation = pending(context, i, intent)
             if (!exact) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
@@ -68,11 +73,8 @@ object Alarms {
         }
     }
 
-    fun play(context: Context, title: String, body: String, sound: String) {
-        val intent = Intent(context, AdhanService::class.java)
-            .putExtra("title", title)
-            .putExtra("body", body)
-            .putExtra("sound", sound)
+    fun play(context: Context, extras: Bundle) {
+        val intent = Intent(context, AdhanService::class.java).putExtras(extras)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.startForegroundService(intent)
         } else {
@@ -83,12 +85,7 @@ object Alarms {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Alarms.play(
-            context,
-            intent.getStringExtra("title") ?: "سكينة",
-            intent.getStringExtra("body") ?: "",
-            intent.getStringExtra("sound") ?: ""
-        )
+        Alarms.play(context, intent.extras ?: Bundle())
         updateAllWidgets(context)
     }
 }
@@ -103,6 +100,19 @@ class BootReceiver : BroadcastReceiver() {
 /** يشغل الأذان كاملاً حتى والتطبيق مغلق. */
 class AdhanService : Service() {
     private var player: MediaPlayer? = null
+    private var title = "سكينة"
+    private var body = ""
+    private var adhan = false
+    private var screen = false
+    private var quiet = false
+    private var listening = false
+
+    // زر رفع أو خفض الصوت يسكت الأذان.
+    private val volumeKeys = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!isInitialStickyBroadcast) stopSelf()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -111,17 +121,35 @@ class AdhanService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val title = intent.getStringExtra("title") ?: "سكينة"
-        val body = intent.getStringExtra("body") ?: ""
-        val sound = intent.getStringExtra("sound") ?: ""
-        val notification = notification(title, body, true)
+        title = intent.getStringExtra("title") ?: "سكينة"
+        body = intent.getStringExtra("body") ?: ""
+        adhan = intent.getBooleanExtra("adhan", false)
+        screen = intent.getBooleanExtra("screen", false)
+        quiet = intent.getBooleanExtra("quiet", false)
+        val notification = notification(true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             startForeground(1, notification)
         }
-        start(sound, title, body)
+        start(intent.getStringExtra("sound") ?: "")
+        listen(adhan)
         return START_NOT_STICKY
+    }
+
+    private fun listen(enable: Boolean) {
+        if (enable == listening) return
+        if (enable) {
+            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(volumeKeys, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(volumeKeys, filter)
+            }
+        } else {
+            unregisterReceiver(volumeKeys)
+        }
+        listening = enable
     }
 
     private fun uri(sound: String): Uri? {
@@ -131,7 +159,7 @@ class AdhanService : Service() {
         return if (id == 0) null else Uri.parse("android.resource://$packageName/$id")
     }
 
-    private fun start(sound: String, title: String, body: String) {
+    private fun start(sound: String) {
         player?.release()
         player = null
         val custom = uri(sound)
@@ -140,39 +168,44 @@ class AdhanService : Service() {
             player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
+                        // الأذان بصوت المنبه، وغيره يحترم وضع الصامت.
                         .setUsage(
-                            if (custom == null) AudioAttributes.USAGE_NOTIFICATION
-                            else AudioAttributes.USAGE_ALARM
+                            if (adhan) AudioAttributes.USAGE_ALARM
+                            else AudioAttributes.USAGE_NOTIFICATION
                         )
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
                 setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                 setDataSource(applicationContext, source)
-                setOnCompletionListener { finish(title, body) }
+                setOnCompletionListener { finish() }
                 prepare()
                 start()
             }
         } catch (e: Exception) {
-            finish(title, "$body • تعذر تشغيل الصوت")
+            finish()
         }
     }
 
-    private fun finish(title: String, body: String) {
+    private fun finish() {
         stopForeground(STOP_FOREGROUND_REMOVE)
-        getSystemService(NotificationManager::class.java)
-            .notify(2, notification(title, body, false))
+        if (!quiet) {
+            getSystemService(NotificationManager::class.java).notify(2, notification(false))
+        }
         stopSelf()
     }
 
-    private fun notification(title: String, body: String, playing: Boolean): Notification {
+    private fun notification(playing: Boolean): Notification {
+        val id = if (quiet) "sakina_quiet" else "sakina_adhan"
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                "sakina_adhan", "الأذان والتذكيرات", NotificationManager.IMPORTANCE_HIGH
+                id,
+                if (quiet) "تذكير بالصوت فقط" else "الأذان والتذكيرات",
+                if (quiet) NotificationManager.IMPORTANCE_MIN else NotificationManager.IMPORTANCE_HIGH
             )
             channel.setSound(null, null)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-            Notification.Builder(this, "sakina_adhan")
+            Notification.Builder(this, id)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
@@ -186,15 +219,27 @@ class AdhanService : Service() {
             .setContentText(body)
             .setAutoCancel(true)
         if (playing) {
-            // سحب الإشعار أو زر الإيقاف يوقف الصوت.
             builder.setDeleteIntent(stop)
             @Suppress("DEPRECATION")
             builder.addAction(0, "إيقاف", stop)
+            if (screen) {
+                val full = PendingIntent.getActivity(
+                    this, 1,
+                    Intent(this, AdhanActivity::class.java)
+                        .putExtra("title", title)
+                        .putExtra("body", body),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                builder.setCategory(Notification.CATEGORY_ALARM)
+                builder.setFullScreenIntent(full, true)
+                builder.setContentIntent(full)
+            }
         }
         return builder.build()
     }
 
     override fun onDestroy() {
+        listen(false)
         player?.release()
         player = null
         super.onDestroy()

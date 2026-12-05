@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'dates.dart';
+import 'date_banner.dart';
 import 'hadith.dart';
 import 'prayer_card.dart';
 import 'prayers.dart';
@@ -41,34 +41,13 @@ class _HomePageState extends State<HomePage> {
     final remaining = next.time.difference(now);
     final progress = now.difference(previous.time).inSeconds /
         next.time.difference(previous.time).inSeconds;
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('سكينة'), centerTitle: true),
       body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(children: [
-          for (final (top, bottom) in [
-            (weekdays[now.weekday - 1], gregorianText(now)),
-            ('التاريخ الهجري', hijriText(now)),
-          ])
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(children: [
-                    Text(top, style: TextStyle(color: scheme.primary)),
-                    FittedBox(
-                      child: Text(bottom,
-                          style:
-                              const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-        ]),
+        DateBanner(now: now),
         const SizedBox(height: 12),
         NextPrayerCard(
           city: city.name,
@@ -80,11 +59,6 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 12),
         TimesList(prayers: prayersFor(city, now), next: next),
         const HadithCard(),
-        const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('صدقة جارية لأبي وأمي وزوجتي وأهلي',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
-        ),
       ],
     ),
     );

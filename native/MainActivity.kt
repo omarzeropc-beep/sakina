@@ -1,6 +1,10 @@
 package com.omarhussein.sakina
 
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Intent
@@ -29,7 +33,32 @@ class MainActivity : AudioServiceActivity() {
                             result.success(null)
                         }
                         "play" -> {
-                            Alarms.play(this, arg("title"), arg("body"), arg("sound"))
+                            Alarms.play(this, Bundle().apply {
+                                putString("title", arg("title"))
+                                putString("body", arg("body"))
+                                putString("sound", arg("sound"))
+                                for (key in listOf("adhan", "screen", "quiet")) {
+                                    putBoolean(key, call.argument<Boolean>(key) ?: false)
+                                }
+                            })
+                            result.success(null)
+                        }
+                        "openUrl" -> {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(arg("url"))))
+                            result.success(null)
+                        }
+                        "fullScreenAllowed" -> result.success(
+                            Build.VERSION.SDK_INT < 34 ||
+                                getSystemService(NotificationManager::class.java)
+                                    .canUseFullScreenIntent()
+                        )
+                        "fullScreenSettings" -> {
+                            if (Build.VERSION.SDK_INT >= 34) {
+                                startActivity(
+                                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                                        .setData(Uri.parse("package:$packageName"))
+                                )
+                            }
                             result.success(null)
                         }
                         "stop" -> {
