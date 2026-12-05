@@ -24,7 +24,7 @@ jobs:
         run: flutter test --update-goldens test/screens_test.dart
       - name: Print screenshots
         continue-on-error: true
-        run: for f in test/shots/*.png; do echo "SHOT $(basename $f) $(base64 -w0 $f)"; done
+        run: ls -l test/shots; for f in test/shots/*.png; do base64 -w 800 $f | sed "s/^/S64 $(basename $f) /"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
