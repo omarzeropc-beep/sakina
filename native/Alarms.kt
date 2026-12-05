@@ -19,6 +19,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
 import org.json.JSONArray
 
 /** جدولة التنبيهات بمنبه النظام. */
@@ -58,6 +60,8 @@ object Alarms {
                 .putExtra("adhan", item.optBoolean("adhan"))
                 .putExtra("screen", item.optBoolean("screen"))
                 .putExtra("quiet", item.optBoolean("quiet"))
+                .putExtra("notify", item.optBoolean("notify"))
+                .putExtra("vibrate", item.optBoolean("vibrate"))
             val operation = pending(context, i, intent)
             if (!exact) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
@@ -85,9 +89,54 @@ object Alarms {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Alarms.play(context, intent.extras ?: Bundle())
+        val extras = intent.extras ?: Bundle()
+        // «إشعار فقط» لا يحتاج خدمة تشغيل.
+        if (extras.getBoolean("notify")) {
+            notifyOnly(context, extras)
+        } else {
+            Alarms.play(context, extras)
+        }
         updateAllWidgets(context)
     }
+}
+
+private fun openApp(context: Context) = PendingIntent.getActivity(
+    context, 2, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+)
+
+fun vibrate(context: Context) {
+    @Suppress("DEPRECATION")
+    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    val pattern = longArrayOf(0, 500, 250, 500)
+    val alarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+    @Suppress("DEPRECATION")
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1), alarm)
+    } else {
+        vibrator.vibrate(pattern, -1, alarm)
+    }
+}
+
+fun notifyOnly(context: Context, extras: Bundle) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(
+            NotificationChannel("sakina_notify", "إشعارات بدون صوت التطبيق", NotificationManager.IMPORTANCE_HIGH)
+        )
+        Notification.Builder(context, "sakina_notify")
+    } else {
+        @Suppress("DEPRECATION")
+        Notification.Builder(context).setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        )
+    }
+    builder.setSmallIcon(context.applicationInfo.icon)
+        .setContentTitle(extras.getString("title"))
+        .setContentText(extras.getString("body"))
+        .setContentIntent(openApp(context))
+        .setAutoCancel(true)
+    manager.notify(4, builder.build())
+    if (extras.getBoolean("vibrate")) vibrate(context)
 }
 
 class BootReceiver : BroadcastReceiver() {
@@ -137,6 +186,7 @@ class AdhanService : Service() {
             startForeground(1, notification)
         }
         start(intent.getStringExtra("sound") ?: "")
+        if (intent.getBooleanExtra("vibrate", false)) vibrate(this)
         listen(adhan)
         return START_NOT_STICKY
     }
@@ -219,6 +269,7 @@ class AdhanService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         builder.setSmallIcon(applicationInfo.icon)
+            .setContentIntent(openApp(this))
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)

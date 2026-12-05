@@ -11,6 +11,7 @@ class NextPrayerCard extends StatelessWidget {
     required this.remaining,
     required this.progress,
     required this.color,
+    this.onCityTap,
   });
 
   final String city;
@@ -18,6 +19,7 @@ class NextPrayerCard extends StatelessWidget {
   final Duration remaining;
   final double progress;
   final Color color;
+  final VoidCallback? onCityTap;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +38,25 @@ class NextPrayerCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const Icon(Icons.location_on_outlined,
-                      color: Colors.white70, size: 20),
-                  const SizedBox(width: 6),
-                  Text(city),
-                ]),
+                // الضغط على المدينة يفتح قائمة الاختيار.
+                GestureDetector(
+                  onTap: onCityTap,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black38,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.location_on_outlined,
+                          color: Colors.white70, size: 20),
+                      const SizedBox(width: 6),
+                      Text(city),
+                      const Icon(Icons.arrow_drop_down, color: Colors.white),
+                    ]),
+                  ),
+                ),
                 const SizedBox(height: 20),
                 const Text('الصلاة القادمة',
                     style: TextStyle(color: Colors.white70)),

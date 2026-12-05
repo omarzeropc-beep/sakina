@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'haptics.dart';
+
 class Dhikr {
   const Dhikr(this.text, this.count);
   final String text;
@@ -17,7 +19,6 @@ class DhikrCategory {
 }
 
 // المعرّفات في ملف حصن المسلم.
-const morningEveningId = 1;
 const afterPrayerId = 27;
 
 Future<List<DhikrCategory>> loadAdhkar() async => [
@@ -28,6 +29,20 @@ Future<List<DhikrCategory>> loadAdhkar() async => [
             Dhikr(i['text'] as String, (i['count'] as num).toInt()),
         ]),
     ];
+
+/// أذكار الصباح أو المساء (قاعدة Seen Arabic، رخصة MIT).
+Future<void> openTimed(BuildContext context, {required bool morning}) async {
+  final data = jsonDecode(
+      await rootBundle.loadString('assets/sabah_masaa.json')) as Map;
+  final category =
+      DhikrCategory(0, morning ? 'أذكار الصباح' : 'أذكار المساء', [
+    for (final i in data[morning ? 'morning' : 'evening'] as List)
+      Dhikr(i['text'] as String, (i['count'] as num).toInt()),
+  ]);
+  if (!context.mounted) return;
+  Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => DhikrPage(category)));
+}
 
 Future<void> openCategory(BuildContext context, int id) async {
   final all = await loadAdhkar();
@@ -119,7 +134,7 @@ class _DhikrPageState extends State<DhikrPage> {
   void _count(int i) {
     final target = widget.category.items[i].count;
     if (_done[i] >= target) return;
-    HapticFeedback.lightImpact();
+    haptic();
     setState(() => _done[i]++);
     if (_done[i] >= target && i < widget.category.items.length - 1) {
       _controller.nextPage(

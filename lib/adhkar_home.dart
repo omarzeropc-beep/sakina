@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'adhkar.dart';
+import 'haptics.dart';
 
 class AdhkarHome extends StatelessWidget {
   const AdhkarHome({super.key});
@@ -12,9 +12,12 @@ class AdhkarHome extends StatelessWidget {
     void push(Widget page) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
     final items = <(String, String, IconData, List<Color>, VoidCallback)>[
-      ('الصباح والمساء', 'ورد اليوم والليلة', Icons.wb_twilight,
-          const [Color(0xFFB26A00), Color(0xFF5D3200)],
-          () => openCategory(context, morningEveningId)),
+      ('أذكار الصباح', 'ورد أول النهار', Icons.wb_sunny_outlined,
+          const [Color(0xFFC98212), Color(0xFF6A3D05)],
+          () => openTimed(context, morning: true)),
+      ('أذكار المساء', 'ورد آخر النهار', Icons.nights_stay_outlined,
+          const [Color(0xFF3F3D8F), Color(0xFF15123A)],
+          () => openTimed(context, morning: false)),
       ('بعد الصلاة', 'أذكار دبر الصلوات', Icons.mosque_outlined,
           [scheme.primary, Color.lerp(scheme.primary, Colors.black, 0.5)!],
           () => openCategory(context, afterPrayerId)),
@@ -141,11 +144,8 @@ class _TasbihPageState extends State<TasbihPage> {
         Center(
           child: GestureDetector(
             onTap: () {
-              HapticFeedback.lightImpact();
               setState(() => _counts[_selected]++);
-              if (_counts[_selected] % _target == 0) {
-                HapticFeedback.vibrate();
-              }
+              haptic(strong: _counts[_selected] % _target == 0);
             },
             child: SizedBox.square(
               dimension: 230,

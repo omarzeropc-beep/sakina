@@ -1,6 +1,13 @@
 package com.omarhussein.sakina
 
+import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
 import android.appwidget.AppWidgetManager
 import android.net.Uri
 import android.os.Bundle
@@ -37,12 +44,17 @@ class MainActivity : AudioServiceActivity() {
                                 putString("title", arg("title"))
                                 putString("body", arg("body"))
                                 putString("sound", arg("sound"))
-                                for (key in listOf("adhan", "screen", "quiet")) {
+                                for (key in listOf("adhan", "screen", "quiet", "vibrate")) {
                                     putBoolean(key, call.argument<Boolean>(key) ?: false)
                                 }
                             })
                             result.success(null)
                         }
+                        "location" -> location(result)
+                        "apkPath" -> result.success(
+                            if (applicationInfo.splitSourceDirs.isNullOrEmpty())
+                                applicationInfo.sourceDir else ""
+                        )
                         "openUrl" -> {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(arg("url"))))
                             result.success(null)
@@ -82,6 +94,73 @@ class MainActivity : AudioServiceActivity() {
                     result.error("failed", e.message, null)
                 }
             }
+    }
+
+    private var locationResult: MethodChannel.Result? = null
+
+    private fun location(result: MethodChannel.Result) {
+        locationResult = result
+        val coarse = "android.permission.ACCESS_COARSE_LOCATION"
+        val fine = "android.permission.ACCESS_FINE_LOCATION"
+        if (checkSelfPermission(coarse) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(coarse, fine), 7)
+        } else {
+            readLocation()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 7) return
+        if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+            readLocation()
+        } else {
+            answer(null, "denied")
+        }
+    }
+
+    private fun answer(location: Location?, error: String) {
+        val result = locationResult ?: return
+        locationResult = null
+        if (location == null) {
+            result.error(error, null, null)
+        } else {
+            result.success(mapOf("lat" to location.latitude, "lng" to location.longitude))
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readLocation() {
+        val manager = getSystemService(LocationManager::class.java)
+        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { manager.allProviders.contains(it) && manager.isProviderEnabled(it) }
+        if (providers.isEmpty()) return answer(null, "disabled")
+        val handler = Handler(Looper.getMainLooper())
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                manager.removeUpdates(this)
+                handler.removeCallbacksAndMessages(null)
+                answer(location, "")
+            }
+
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+        try {
+            for (p in providers) manager.requestLocationUpdates(p, 0L, 0f, listener)
+        } catch (e: SecurityException) {
+            return answer(null, "denied")
+        }
+        // بعد 20 ثانية نكتفي بآخر موقع معروف.
+        handler.postDelayed({
+            manager.removeUpdates(listener)
+            answer(providers.firstNotNullOfOrNull { manager.getLastKnownLocation(it) }, "unavailable")
+        }, 20_000)
     }
 
     private fun pinWidget(name: String): Boolean {

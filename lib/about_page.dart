@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'notifications.dart';
+import 'share_app.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -38,6 +39,10 @@ class AboutPage extends StatelessWidget {
             const Text('صدقة جارية لي ولأهلي',
                 style: TextStyle(color: gold, fontSize: 19)),
           ]),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: Text('الإصدار $appVersion', textAlign: TextAlign.center),
         ),
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),

@@ -69,6 +69,25 @@ class _RadioPageState extends State<RadioPage> {
   late Future<List<dynamic>> _future = _fetch('radios', 'radios');
   String _query = '';
 
+  @override
+  void initState() {
+    super.initState();
+    _saveStations();
+  }
+
+  // قائمة المحطات التي يقلّب بينها ودجيت الإذاعة.
+  Future<void> _saveStations() async {
+    try {
+      final all = await _future;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          'widget_stations',
+          jsonEncode([
+            for (final e in all.take(40)) [e['name'], e['url']],
+          ]));
+    } catch (_) {}
+  }
+
   void _listen(String url, String name) =>
       _play(context, [_source(url, name, 'إذاعة')], 0);
 

@@ -5,6 +5,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,8 +33,58 @@ jobs:
         with:
           name: screens
           path: test/shots
-      - run: flutter build apk --release
+      # رقم البناء يزيد دائماً حتى يقبل أندرويد التحديث.
+      - name: Build APK
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=$((100 + GITHUB_RUN_NUMBER))
+      - name: Build App Bundle (Google Play)
+        run: flutter build appbundle --release --build-number=$((100 + GITHUB_RUN_NUMBER))
+      - name: Signature and size
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          ls -l $APK
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs $APK
+          cp $APK Sakina-1.0.apk
+          cp build/app/outputs/bundle/release/app-release.aab Sakina-1.0.aab
       - uses: actions/upload-artifact@v4
         with:
           name: sakina-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: Sakina-1.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sakina-google-play
+          path: Sakina-1.0.aab
+
+  # تجربة التطبيق والودجيت على محاكي أندرويد.
+  emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: |
+          flutter create --platforms=android --org com.omarhussein .
+          python3 tool/setup_android.py
+          flutter pub get
+          flutter build apk --debug --target-platform android-x64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          script: sh tool/preview/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: emu

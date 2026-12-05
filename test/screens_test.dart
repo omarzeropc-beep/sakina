@@ -15,6 +15,7 @@ import 'package:sakina/mushaf.dart';
 import 'package:sakina/settings.dart';
 import 'package:sakina/settings_page.dart';
 import 'package:sakina/home.dart';
+import 'package:sakina/widgets_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -94,6 +95,16 @@ void main() {
       'iqama', (t) => shot(t, 'iqama', (s) => IqamaPage(settings: s)));
   testWidgets(
       'muezzin', (t) => shot(t, 'muezzin', (s) => MuezzinPage(settings: s)));
+  testWidgets('settings full',
+      (t) => shot(t, 'settings_full', (s) => SettingsPage(settings: s), height: 3700));
+  testWidgets('adhkar home',
+      (t) => shot(t, 'adhkar_home', (s) => const AdhkarHome()));
+  testWidgets('widgets page',
+      (t) => shot(t, 'widgets_page', (s) => const WidgetsPage(), height: 3900));
+  testWidgets('calculation',
+      (t) => shot(t, 'calculation', (s) => CalculationPage(settings: s), height: 3000));
+  testWidgets('reminders',
+      (t) => shot(t, 'reminders', (s) => AdhkarReminderPage(settings: s)));
   testWidgets('settings',
       (t) => shot(t, 'settings', (s) => SettingsPage(settings: s)));
   testWidgets('tasbih', (t) => shot(t, 'tasbih', (s) => const TasbihPage()));

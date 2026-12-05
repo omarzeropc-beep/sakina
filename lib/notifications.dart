@@ -30,10 +30,11 @@ Future<void> testAdhan(AppSettings settings, {bool fajr = false}) async {
     'adhan': true,
     'screen': settings.adhanScreen,
     'quiet': false,
+    'vibrate': settings.vibration,
   });
 }
 
-Future<void> testSalawat(bool soundOnly) async {
+Future<void> testSalawat(bool soundOnly, bool vibrate) async {
   await native.invokeMethod('play', {
     'title': 'صلِّ على محمد',
     'body': 'اللهم صل وسلم على نبينا محمد',
@@ -41,6 +42,7 @@ Future<void> testSalawat(bool soundOnly) async {
     'adhan': false,
     'screen': false,
     'quiet': soundOnly,
+    'vibrate': vibrate,
   });
 }
 
@@ -54,7 +56,7 @@ Future<void> reschedule(AppSettings settings) async {
   final items = <Map<String, Object>>[];
 
   void at(DateTime time, String title, String body, String sound,
-      {bool adhan = false, bool quiet = false}) {
+      {bool adhan = false, bool quiet = false, bool notify = false}) {
     if (!time.isAfter(now)) return;
     items.add({
       'at': time.millisecondsSinceEpoch,
@@ -64,6 +66,8 @@ Future<void> reschedule(AppSettings settings) async {
       'adhan': adhan,
       'screen': adhan && settings.adhanScreen,
       'quiet': quiet,
+      'notify': notify,
+      'vibrate': settings.vibration,
     });
   }
 
@@ -84,6 +88,16 @@ Future<void> reschedule(AppSettings settings) async {
             'إقامة صلاة ${p.name}', 'قم إلى صلاتك', has('iqama'));
       }
     }
+    DateTime clock(int minutes) =>
+        DateTime(date.year, date.month, date.day, 0, minutes);
+    if (settings.morningAdhkar) {
+      at(clock(settings.morningTime), 'أذكار الصباح', 'حان وقت أذكار الصباح', '',
+          notify: true);
+    }
+    if (settings.eveningAdhkar) {
+      at(clock(settings.eveningTime), 'أذكار المساء', 'حان وقت أذكار المساء', '',
+          notify: true);
+    }
     if (settings.salawatAlerts) {
       // توزيع المرات على ساعات الاستيقاظ.
       final start = settings.sleepEnabled ? settings.sleepTo : 0;
@@ -96,7 +110,8 @@ Future<void> reschedule(AppSettings settings) async {
             start + (length * (i + 0.5) / settings.salawatCount).floor();
         at(DateTime(date.year, date.month, date.day, 0, minute),
             'صلِّ على محمد', 'اللهم صل وسلم على نبينا محمد', has('salawat'),
-            quiet: settings.salawatSoundOnly);
+            quiet: settings.salawatMode == 1,
+            notify: settings.salawatMode == 2);
       }
     }
   }

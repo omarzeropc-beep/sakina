@@ -15,7 +15,8 @@ permissions = ''.join(
     f'    <uses-permission android:name="android.permission.{p}"/>\n'
     for p in ['INTERNET', 'USE_FULL_SCREEN_INTENT', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED',
               'WAKE_LOCK', 'VIBRATE', 'FOREGROUND_SERVICE',
-              'FOREGROUND_SERVICE_MEDIA_PLAYBACK'])
+              'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'ACCESS_COARSE_LOCATION',
+              'ACCESS_FINE_LOCATION'])
 permissions += '    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n'
 permissions += ('    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" '
                 'android:maxSdkVersion="32"/>\n')
@@ -31,6 +32,10 @@ widgets = ''.join(f'''
     ('DateWidget', 'سكينة - التاريخ', 'widget_date'),
     ('HadithWidget', 'سكينة - حديث اليوم', 'widget_hadith'),
     ('RadioWidget', 'سكينة - الإذاعة', 'widget_radio'),
+    ('PrayerListWidget', 'سكينة - قائمة المواقيت', 'widget_list'),
+    ('PrayerStripWidget', 'سكينة - شريط الصلاة', 'widget_strip'),
+    ('AnalogPrayerWidget', 'سكينة - الساعة الدائرية', 'widget_analog'),
+    ('ArchPrayerWidget', 'سكينة - المحراب', 'widget_arch'),
 ])
 
 services = '''
@@ -46,6 +51,9 @@ services = '''
         <activity android:name=".AdhanActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity=""
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
+        <service android:name=".RadioService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name=".WidgetRefresh" android:exported="false"/>
         <receiver android:name=".AlarmReceiver" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
@@ -77,3 +85,43 @@ for f in sorted(pathlib.Path('sounds').iterdir()):
     '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/*"/>')
 pathlib.Path('assets/sounds.json').write_text(json.dumps(names))
 print('sounds:', names)
+
+# شاشة معاينة الودجيت (نسخة التجربة فقط)
+debug = app / 'src/debug'
+debug_kotlin = debug / 'kotlin/com/omarhussein/sakina'
+debug_kotlin.mkdir(parents=True, exist_ok=True)
+shutil.copy('tool/preview/WidgetPreviewActivity.kt', debug_kotlin)
+debug_manifest = debug / 'AndroidManifest.xml'
+debug_manifest.write_text(debug_manifest.read_text(encoding='utf-8').replace(
+    '</manifest>',
+    '    <application><activity android:name=".WidgetPreviewActivity" '
+    'android:exported="true"/></application>\n</manifest>'), encoding='utf-8')
+
+# التوقيع الثابت من أسرار GitHub
+import base64
+import os
+
+key = os.environ.get('SIGNING_KEY_BASE64', '').strip()
+password = os.environ.get('SIGNING_PASSWORD', '').strip()
+if key and password:
+    (app / 'release.p12').write_bytes(base64.b64decode(key))
+    gradle = app / 'build.gradle.kts'
+    code = gradle.read_text(encoding='utf-8')
+    debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
+    assert debug_signing in code and '    buildTypes {' in code, 'unexpected gradle template'
+    code = code.replace(debug_signing, 'signingConfig = signingConfigs.getByName("release")')
+    code = code.replace('    buildTypes {', """    signingConfigs {
+        create("release") {
+            storeFile = file("release.p12")
+            storeType = "PKCS12"
+            storePassword = System.getenv("SIGNING_PASSWORD").trim()
+            keyAlias = "sakina"
+            keyPassword = System.getenv("SIGNING_PASSWORD").trim()
+        }
+    }
+
+    buildTypes {""", 1)
+    gradle.write_text(code, encoding='utf-8')
+    print('signing: release key')
+else:
+    print('::warning::no signing secrets, using a temporary debug key')

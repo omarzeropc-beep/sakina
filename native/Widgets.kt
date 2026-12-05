@@ -1,22 +1,39 @@
 package com.omarhussein.sakina
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Shader
+import android.os.Bundle
 import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.util.Calendar
 
+val widgetClasses = listOf(
+    PrayerWidget::class.java, NextPrayerWidget::class.java, PrayerListWidget::class.java,
+    PrayerStripWidget::class.java, AnalogPrayerWidget::class.java, ArchPrayerWidget::class.java,
+    DateWidget::class.java, HadithWidget::class.java, RadioWidget::class.java
+)
+
 fun updateAllWidgets(context: Context) {
     val manager = AppWidgetManager.getInstance(context)
-    listOf(
-        PrayerWidget::class.java, NextPrayerWidget::class.java,
-        DateWidget::class.java, HadithWidget::class.java, RadioWidget::class.java
-    ).forEach {
+    widgetClasses.forEach {
         val ids = manager.getAppWidgetIds(ComponentName(context, it))
         context.sendBroadcast(
             Intent(context, it)
@@ -26,9 +43,19 @@ fun updateAllWidgets(context: Context) {
     }
 }
 
+/** يحدّث الودجيت عند دخول وقت الصلاة التالية. */
+class WidgetRefresh : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = updateAllWidgets(context)
+}
+
 class Prayer(val name: String, val time: String, val at: Long)
 
-class Day(val city: String, val today: JSONObject, private val tomorrow: JSONObject?) {
+class Day(
+    val city: String,
+    val today: JSONObject,
+    private val yesterday: JSONObject?,
+    private val tomorrow: JSONObject?
+) {
     fun prayers(source: JSONObject = today): List<Prayer> {
         val list = source.getJSONArray("prayers")
         return (0 until list.length()).map {
@@ -40,45 +67,196 @@ class Day(val city: String, val today: JSONObject, private val tomorrow: JSONObj
     val next: Prayer?
         get() = (prayers() + (tomorrow?.let { prayers(it) } ?: emptyList()))
             .firstOrNull { it.name != "الشروق" && it.at > System.currentTimeMillis() }
+
+    private val passed: Prayer?
+        get() = prayers().lastOrNull { it.at <= System.currentTimeMillis() }
+
+    // قبل الفجر ما زلنا في وقت العشاء.
+    val period: String get() = passed?.name ?: "العشاء"
+
+    val progress: Int
+        get() {
+            val end = next?.at ?: return 0
+            val start = passed?.at
+                ?: yesterday?.let { prayers(it).last().at }
+                ?: (prayers().last().at - 86_400_000L)
+            if (end <= start) return 0
+            return (1000 * (System.currentTimeMillis() - start) / (end - start))
+                .toInt().coerceIn(0, 1000)
+        }
 }
 
-private fun load(context: Context): Day? {
-    val raw = context
-        .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        .getString("flutter.widget_data", null) ?: return null
+private fun flutterPrefs(context: Context) =
+    context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+
+fun loadDay(context: Context): Day? {
+    val raw = flutterPrefs(context).getString("flutter.widget_data", null) ?: return null
     val data = JSONObject(raw)
     val days = data.getJSONObject("days")
-    val calendar = Calendar.getInstance()
-    fun key() = "${calendar.get(Calendar.YEAR)}-" +
-        "${calendar.get(Calendar.MONTH) + 1}-${calendar.get(Calendar.DAY_OF_MONTH)}"
-    val today = days.optJSONObject(key()) ?: return null
-    calendar.add(Calendar.DAY_OF_MONTH, 1)
-    return Day(data.getString("city"), today, days.optJSONObject(key()))
+    fun day(offset: Int): JSONObject? {
+        val c = Calendar.getInstance()
+        c.add(Calendar.DAY_OF_MONTH, offset)
+        return days.optJSONObject(
+            "${c.get(Calendar.YEAR)}-${c.get(Calendar.MONTH) + 1}-${c.get(Calendar.DAY_OF_MONTH)}"
+        )
+    }
+    return Day(data.getString("city"), day(0) ?: return null, day(-1), day(1))
 }
 
-abstract class SakinaWidget(private val layout: Int) : AppWidgetProvider() {
-    abstract fun bind(views: RemoteViews, day: Day)
+enum class Shape { ROUNDED, SQUIRCLE, LEAF, PILL, CIRCLE, ARCH }
+
+/** ألوان الودجيت: ثابتة من اختيار المستخدم، أو تتغير مع وقت الصلاة. */
+private fun palette(context: Context, day: Day?): Pair<Int, Int> {
+    val prefs = flutterPrefs(context)
+    val top = prefs.getLong("flutter.widget_top", 0L).toInt()
+    val bottom = prefs.getLong("flutter.widget_bottom", 0L).toInt()
+    if (top != 0 && bottom != 0) return top to bottom
+    val colors = when (day?.period) {
+        "الفجر" -> "#4B4A93" to "#15123A"
+        "الشروق" -> "#D9824A" to "#6A2F57"
+        "الظهر" -> "#1F83BD" to "#0A365A"
+        "العصر" -> "#B9791E" to "#4A2810"
+        "المغرب" -> "#B0476C" to "#28134A"
+        "العشاء" -> "#1B3A5C" to "#050C1B"
+        else -> "#146B5B" to "#061F1B"
+    }
+    return Color.parseColor(colors.first) to Color.parseColor(colors.second)
+}
+
+private fun background(
+    shape: Shape, widthDp: Int, heightDp: Int, colors: Pair<Int, Int>, night: Boolean
+): Bitmap {
+    // حجم محدود حتى لا يتجاوز حد ذاكرة الودجيت.
+    val scale = minOf(2f, 560f / maxOf(widthDp, heightDp))
+    var w = (widthDp * scale).toInt().coerceAtLeast(40)
+    var h = (heightDp * scale).toInt().coerceAtLeast(40)
+    if (shape == Shape.CIRCLE) {
+        w = minOf(w, h)
+        h = w
+    }
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val wf = w.toFloat()
+    val hf = h.toFloat()
+    val path = Path()
+    val all = RectF(0f, 0f, wf, hf)
+    val r = 26 * scale
+    when (shape) {
+        Shape.ROUNDED -> path.addRoundRect(all, r, r, Path.Direction.CW)
+        Shape.SQUIRCLE -> {
+            val c = minOf(wf, hf) * 0.32f
+            path.addRoundRect(all, c, c, Path.Direction.CW)
+        }
+        Shape.LEAF -> {
+            val big = minOf(wf, hf) * 0.28f
+            val small = 8 * scale
+            path.addRoundRect(
+                all, floatArrayOf(big, big, small, small, big, big, small, small),
+                Path.Direction.CW
+            )
+        }
+        Shape.PILL -> path.addRoundRect(all, hf / 2, hf / 2, Path.Direction.CW)
+        Shape.CIRCLE -> path.addCircle(wf / 2, hf / 2, wf / 2, Path.Direction.CW)
+        Shape.ARCH -> {
+            val shoulder = minOf(hf * 0.28f, wf * 0.45f)
+            val corner = 20 * scale
+            path.moveTo(0f, shoulder)
+            path.cubicTo(0f, shoulder * 0.35f, wf * 0.35f, shoulder * 0.28f, wf / 2, 0f)
+            path.cubicTo(wf * 0.65f, shoulder * 0.28f, wf, shoulder * 0.35f, wf, shoulder)
+            path.lineTo(wf, hf - corner)
+            path.quadTo(wf, hf, wf - corner, hf)
+            path.lineTo(corner, hf)
+            path.quadTo(0f, hf, 0f, hf - corner)
+            path.close()
+        }
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.shader = LinearGradient(0f, 0f, 0f, hf, colors.first, colors.second, Shader.TileMode.CLAMP)
+    canvas.drawPath(path, paint)
+
+    // الزخارف داخل الشكل فقط.
+    paint.shader = null
+    paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+    paint.color = Color.argb(34, 255, 255, 255)
+    if (night) {
+        val points = listOf(.08f to .18f, .22f to .08f, .4f to .22f, .67f to .1f, .9f to .3f, .55f to .05f)
+        for ((x, y) in points) canvas.drawCircle(wf * x, hf * y, 1.6f * scale, paint)
+    } else {
+        canvas.drawCircle(wf * 0.12f, hf * 0.1f, minOf(wf, hf) * 0.22f, paint)
+    }
+    // ظل مسجد في الأسفل
+    paint.color = Color.argb(28, 255, 255, 255)
+    val unit = minOf(wf, hf * 1.6f) * 0.5f
+    val base = hf
+    canvas.drawRect(0f, base - unit * 0.12f, unit, base, paint)
+    canvas.drawCircle(unit * 0.5f, base - unit * 0.12f, unit * 0.24f, paint)
+    canvas.drawCircle(unit * 0.18f, base - unit * 0.12f, unit * 0.1f, paint)
+    canvas.drawCircle(unit * 0.82f, base - unit * 0.12f, unit * 0.1f, paint)
+    canvas.drawRect(unit * 1.04f, base - unit * 0.55f, unit * 1.09f, base, paint)
+    canvas.drawCircle(unit * 1.065f, base - unit * 0.57f, unit * 0.045f, paint)
+
+    // إطار ذهبي رفيع
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 3 * scale
+    paint.color = Color.argb(120, 255, 226, 160)
+    canvas.drawPath(path, paint)
+    return bitmap
+}
+
+abstract class SakinaWidget(
+    private val layout: Int,
+    private val shape: Shape,
+    val width: Int,
+    val height: Int
+) : AppWidgetProvider() {
+    abstract fun bind(context: Context, views: RemoteViews, day: Day)
+
+    open fun click(context: Context, views: RemoteViews) {}
+
+    fun build(context: Context, options: Bundle?): RemoteViews {
+        val day = loadDay(context)
+        val views = RemoteViews(context.packageName, layout)
+        val w = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        val h = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+        val night = day?.period in listOf("العشاء", "الفجر", "المغرب")
+        views.setImageViewBitmap(
+            R.id.bg,
+            background(
+                shape, if (w > 0) w else width, if (h > 0) h else height,
+                palette(context, day), night
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.root,
+            PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        )
+        if (day != null) bind(context, views, day)
+        click(context, views)
+        return views
+    }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val day = load(context)
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
         for (id in ids) {
-            val views = RemoteViews(context.packageName, layout)
-            if (day != null) bind(views, day)
-            val backgrounds = intArrayOf(
-                R.drawable.widget_bg_0, R.drawable.widget_bg_1, R.drawable.widget_bg_2,
-                R.drawable.widget_bg_3, R.drawable.widget_bg_4
-            )
-            val color = context
-                .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                .getLong("flutter.widget_color", 0L).toInt()
-            views.setInt(R.id.root, "setBackgroundResource", backgrounds[color.coerceIn(0, 4)])
-            views.setOnClickPendingIntent(R.id.root, open)
-            manager.updateAppWidget(id, views)
+            manager.updateAppWidget(id, build(context, manager.getAppWidgetOptions(id)))
         }
+        val next = loadDay(context)?.next ?: return
+        if (ids.isEmpty()) return
+        context.getSystemService(AlarmManager::class.java).set(
+            AlarmManager.RTC, next.at + 1000,
+            PendingIntent.getBroadcast(
+                context, 0, Intent(context, WidgetRefresh::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        )
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: Bundle
+    ) {
+        manager.updateAppWidget(id, build(context, options))
     }
 }
 
@@ -88,8 +266,8 @@ private fun countdown(views: RemoteViews, at: Long) {
     views.setChronometerCountDown(R.id.countdown, true)
 }
 
-class PrayerWidget : SakinaWidget(R.layout.widget_prayer) {
-    override fun bind(views: RemoteViews, day: Day) {
+class PrayerWidget : SakinaWidget(R.layout.widget_prayer, Shape.ROUNDED, 320, 200) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next
         views.setTextViewText(R.id.city, day.city)
         views.setTextViewText(R.id.date, day.today.getString("hijri"))
@@ -108,8 +286,8 @@ class PrayerWidget : SakinaWidget(R.layout.widget_prayer) {
     }
 }
 
-class NextPrayerWidget : SakinaWidget(R.layout.widget_next) {
-    override fun bind(views: RemoteViews, day: Day) {
+class NextPrayerWidget : SakinaWidget(R.layout.widget_next, Shape.SQUIRCLE, 160, 160) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next ?: return
         views.setTextViewText(R.id.title, next.name)
         views.setTextViewText(R.id.body, next.time)
@@ -117,20 +295,81 @@ class NextPrayerWidget : SakinaWidget(R.layout.widget_next) {
     }
 }
 
-class DateWidget : SakinaWidget(R.layout.widget_date) {
-    override fun bind(views: RemoteViews, day: Day) {
+class PrayerListWidget : SakinaWidget(R.layout.widget_list, Shape.LEAF, 180, 320) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
+        val next = day.next?.name
+        views.setTextViewText(R.id.date, day.today.getString("hijri"))
+        val rows = listOf(R.id.r0, R.id.r1, R.id.r2, R.id.r3, R.id.r4, R.id.r5)
+        val names = listOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5)
+        val times = listOf(R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5)
+        day.prayers().take(6).forEachIndexed { i, p ->
+            views.setTextViewText(names[i], p.name)
+            views.setTextViewText(times[i], p.time)
+            views.setInt(
+                rows[i], "setBackgroundResource",
+                if (p.name == next) R.drawable.widget_active else 0
+            )
+        }
+    }
+}
+
+class PrayerStripWidget : SakinaWidget(R.layout.widget_strip, Shape.PILL, 340, 72) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
+        val next = day.next ?: return
+        views.setTextViewText(R.id.title, next.name)
+        views.setTextViewText(R.id.body, next.time)
+        countdown(views, next.at)
+    }
+}
+
+class AnalogPrayerWidget : SakinaWidget(R.layout.widget_analog, Shape.CIRCLE, 190, 190) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
+        val next = day.next ?: return
+        views.setTextViewText(R.id.title, "${next.name} ${next.time}")
+        countdown(views, next.at)
+    }
+}
+
+class ArchPrayerWidget : SakinaWidget(R.layout.widget_arch, Shape.ARCH, 220, 250) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
+        val next = day.next ?: return
+        views.setTextViewText(R.id.city, day.city)
+        views.setTextViewText(R.id.title, next.name)
+        views.setTextViewText(R.id.body, next.time)
+        views.setProgressBar(R.id.progress, 1000, day.progress, false)
+        countdown(views, next.at)
+    }
+}
+
+class DateWidget : SakinaWidget(R.layout.widget_date, Shape.ROUNDED, 250, 100) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
         views.setTextViewText(R.id.title, day.today.getString("weekday"))
         views.setTextViewText(R.id.body, day.today.getString("hijri"))
         views.setTextViewText(R.id.date, day.today.getString("greg"))
     }
 }
 
-class HadithWidget : SakinaWidget(R.layout.widget_hadith) {
-    override fun bind(views: RemoteViews, day: Day) {
+class HadithWidget : SakinaWidget(R.layout.widget_hadith, Shape.ROUNDED, 320, 200) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {
         views.setTextViewText(R.id.body, day.today.getString("hadith"))
     }
 }
 
-class RadioWidget : SakinaWidget(R.layout.widget_radio) {
-    override fun bind(views: RemoteViews, day: Day) {}
+class RadioWidget : SakinaWidget(R.layout.widget_radio, Shape.ROUNDED, 320, 130) {
+    override fun bind(context: Context, views: RemoteViews, day: Day) {}
+
+    override fun click(context: Context, views: RemoteViews) {
+        views.setTextViewText(R.id.title, RadioService.station(context).first)
+        views.setTextViewText(R.id.status, RadioService.status(context))
+        views.setImageViewResource(
+            R.id.play, if (RadioService.active) R.drawable.ic_pause else R.drawable.ic_play
+        )
+        // الإيقاف المؤقت لبث مباشر يعني قطعه ثم استئنافه.
+        views.setViewVisibility(R.id.stop, View.VISIBLE)
+        for ((id, action) in listOf(
+            R.id.prev to "prev", R.id.play to "toggle", R.id.next to "next", R.id.stop to "stop"
+        )) {
+            views.setOnClickPendingIntent(id, RadioService.pending(context, action))
+        }
+    }
 }

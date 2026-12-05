@@ -10,7 +10,7 @@ class Prayer {
 
 /// الفجر، الشروق، الظهر، العصر، المغرب، العشاء
 List<Prayer> prayersFor(City city, DateTime day) {
-  final params = city.method.getParameters()..madhab = Madhab.shafi;
+  final params = city.method.getParameters()..madhab = city.madhab;
   final t = PrayerTimes(
     Coordinates(city.lat, city.lng),
     DateComponents.from(day),

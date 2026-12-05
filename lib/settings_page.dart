@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'about_page.dart';
+import 'city_picker.dart';
 import 'muezzin_settings.dart';
 import 'settings.dart';
 import 'settings_sections.dart';
+import 'share_app.dart';
 import 'widgets_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -42,16 +44,19 @@ class SettingsPage extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(14), children: [
         // قائمة المدن مع البحث
         Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.only(bottom: 6),
           child: LayoutBuilder(
             builder: (context, box) => DropdownMenu<String>(
+              key: ValueKey(settings.city.name),
               width: box.maxWidth,
               menuHeight: 360,
               label: const Text('المدينة'),
               leadingIcon: const Icon(Icons.location_on_outlined),
               enableFilter: true,
               requestFocusOnTap: true,
-              initialSelection: settings.city.name,
+              initialSelection:
+                  settings.usingGps ? null : settings.listCity.name,
+              hintText: settings.usingGps ? settings.city.name : null,
               dropdownMenuEntries: [
                 for (final c in cities)
                   DropdownMenuEntry(value: c.name, label: c.name),
@@ -60,6 +65,30 @@ class SettingsPage extends StatelessWidget {
                 if (name != null) settings.setCity(name);
               },
             ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FilledButton.tonalIcon(
+            icon: const Icon(Icons.my_location),
+            label: Text(settings.usingGps
+                ? '${settings.city.name} (تحديث)'
+                : 'تحديد موقعي بالـ GPS'),
+            onPressed: () => useGps(context, settings),
+          ),
+        ),
+        item(Icons.calculate_outlined, 'طريقة الحساب', 'المواقيت ووقت العصر',
+            CalculationPage(settings: settings)),
+        item(Icons.menu_book_outlined, 'تذكير الأذكار', 'الصباح والمساء',
+            AdhkarReminderPage(settings: settings)),
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: SwitchListTile(
+            secondary: const Icon(Icons.vibration),
+            title: const Text('الاهتزاز'),
+            subtitle: const Text('مع التنبيهات وعداد التسبيح'),
+            value: settings.vibration,
+            onChanged: (v) => settings.setFlag('vibration', v),
           ),
         ),
         item(Icons.palette_outlined, 'المظهر والألوان', 'فاتح، داكن، وألوان',
@@ -76,6 +105,11 @@ class SettingsPage extends StatelessWidget {
             const WidgetsPage()),
         item(Icons.info_outline, 'عن التطبيق', 'سكينة • صدقة جارية',
             const AboutPage()),
+        const ShareAppCard(),
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('الإصدار $appVersion', textAlign: TextAlign.center),
+        ),
       ]),
     );
   }

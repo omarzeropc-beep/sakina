@@ -1,13 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class City {
-  const City(this.name, this.lat, this.lng, this.method);
+  const City(this.name, this.lat, this.lng, this.method,
+      [this.madhab = Madhab.shafi]);
   final String name;
   final double lat;
   final double lng;
   final CalculationMethod method;
+  final Madhab madhab;
 }
 
 // المواعيد تظهر بتوقيت الجهاز.
@@ -142,10 +146,79 @@ class AppSettings extends ChangeNotifier {
   AppSettings(this._prefs);
   final SharedPreferences _prefs;
 
-  City get city => cities.firstWhere(
+  City get city {
+    final base = usingGps ? _gpsCity() : listCity;
+    return City(base.name, base.lat, base.lng, method ?? base.method,
+        hanafiAsr ? Madhab.hanafi : Madhab.shafi);
+  }
+
+  City get listCity => cities.firstWhere(
         (c) => c.name == _prefs.getString('city'),
         orElse: () => cities.first,
       );
+
+  bool get usingGps => _prefs.getBool('gps') ?? false;
+
+  // اسم أقرب مدينة وطريقة حسابها.
+  City _gpsCity() {
+    final lat = _prefs.getDouble('lat') ?? cities.first.lat;
+    final lng = _prefs.getDouble('lng') ?? cities.first.lng;
+    double distance(City c) {
+      final x = (c.lng - lng) * math.cos(lat * math.pi / 180);
+      final y = c.lat - lat;
+      return x * x + y * y;
+    }
+
+    final near = cities.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+    return City('موقعي - ${near.name}', lat, lng, near.method);
+  }
+
+  Future<void> setLocation(double lat, double lng) async {
+    await _prefs.setDouble('lat', lat);
+    await _prefs.setDouble('lng', lng);
+    await _prefs.setBool('gps', true);
+    notifyListeners();
+  }
+
+  /// null تعني تلقائياً حسب المدينة.
+  CalculationMethod? get method {
+    final name = _prefs.getString('method');
+    for (final m in CalculationMethod.values) {
+      if (m.name == name) return m;
+    }
+    return null;
+  }
+
+  bool get hanafiAsr => _prefs.getBool('hanafi') ?? false;
+
+  Future<void> setMethod(CalculationMethod? value) async {
+    if (value == null) {
+      await _prefs.remove('method');
+    } else {
+      await _prefs.setString('method', value.name);
+    }
+    notifyListeners();
+  }
+
+  bool get vibration => _prefs.getBool('vibration') ?? true;
+
+  bool get morningAdhkar => _prefs.getBool('morning') ?? false;
+  bool get eveningAdhkar => _prefs.getBool('evening') ?? false;
+  int get morningTime => _prefs.getInt('morningTime') ?? 6 * 60;
+  int get eveningTime => _prefs.getInt('eveningTime') ?? 17 * 60;
+
+  Future<void> saveAdhkarReminders({
+    required bool morning,
+    required bool evening,
+    required int morningAt,
+    required int eveningAt,
+  }) async {
+    await _prefs.setBool('morning', morning);
+    await _prefs.setBool('evening', evening);
+    await _prefs.setInt('morningTime', morningAt);
+    await _prefs.setInt('eveningTime', eveningAt);
+    notifyListeners();
+  }
 
   ThemeMode get themeMode => _prefs.getInt('mode') == ThemeMode.dark.index
       ? ThemeMode.dark
@@ -178,7 +251,10 @@ class AppSettings extends ChangeNotifier {
   // بالدقائق من منتصف الليل
   int get sleepFrom => _prefs.getInt('sleepFrom') ?? 23 * 60;
   int get sleepTo => _prefs.getInt('sleepTo') ?? 8 * 60;
-  bool get salawatSoundOnly => _prefs.getBool('salawatSoundOnly') ?? false;
+  // 0 صوت وإشعار، 1 صوت فقط، 2 إشعار فقط
+  int get salawatMode =>
+      _prefs.getInt('salawatMode') ??
+      ((_prefs.getBool('salawatSoundOnly') ?? false) ? 1 : 0);
 
   Future<void> saveSalawat({
     required bool enabled,
@@ -186,14 +262,14 @@ class AppSettings extends ChangeNotifier {
     required bool sleep,
     required int from,
     required int to,
-    required bool soundOnly,
+    required int mode,
   }) async {
     await _prefs.setBool('salawat', enabled);
     await _prefs.setInt('salawatCount', count);
     await _prefs.setBool('sleep', sleep);
     await _prefs.setInt('sleepFrom', from);
     await _prefs.setInt('sleepTo', to);
-    await _prefs.setBool('salawatSoundOnly', soundOnly);
+    await _prefs.setInt('salawatMode', mode);
     notifyListeners();
   }
 
@@ -218,10 +294,12 @@ class AppSettings extends ChangeNotifier {
   }
 
   String get scheduleSignature => [
-        muezzin, fajrMuezzin, city.name, adhanAlerts, adhanScreen,
+        muezzin, fajrMuezzin, city.name, city.lat, city.lng,
+        city.method.name, hanafiAsr, adhanAlerts, adhanScreen, vibration,
+        morningAdhkar, eveningAdhkar, morningTime, eveningTime,
         for (var i = 0; i < 5; i++) '${iqamaEnabled(i)}${iqamaMinutes(i)}',
         salawatAlerts, salawatCount, sleepEnabled, sleepFrom, sleepTo,
-        salawatSoundOnly,
+        salawatMode,
       ].join(' ');
 
   Future<void> setFlag(String key, bool value) async {
@@ -231,6 +309,7 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setCity(String name) async {
     await _prefs.setString('city', name);
+    await _prefs.setBool('gps', false);
     notifyListeners();
   }
 }

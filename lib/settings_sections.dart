@@ -1,3 +1,4 @@
+import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 
 import 'notifications.dart';
@@ -242,7 +243,7 @@ class _SalawatPageState extends State<SalawatPage> {
   late bool _sleep = widget.settings.sleepEnabled;
   late int _from = widget.settings.sleepFrom;
   late int _to = widget.settings.sleepTo;
-  late bool _soundOnly = widget.settings.salawatSoundOnly;
+  late int _mode = widget.settings.salawatMode;
 
   Widget _time(String label, int value, ValueChanged<int> onChanged) {
     final time = TimeOfDay(hour: value ~/ 60, minute: value % 60);
@@ -293,20 +294,24 @@ class _SalawatPageState extends State<SalawatPage> {
           _time('أستيقظ الساعة', _to, (v) => _to = v),
         ],
         const SizedBox(height: 8),
-        SegmentedButton<bool>(
+        SegmentedButton<int>(
+          showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: false, label: Text('صوت وإشعار')),
-            ButtonSegment(value: true, label: Text('صوت فقط')),
+            ButtonSegment(value: 0, label: Text('صوت وإشعار')),
+            ButtonSegment(value: 1, label: Text('صوت فقط')),
+            ButtonSegment(value: 2, label: Text('إشعار فقط')),
           ],
-          selected: {_soundOnly},
-          onSelectionChanged: (s) => setState(() => _soundOnly = s.first),
+          selected: {_mode},
+          onSelectionChanged: (s) => setState(() => _mode = s.first),
         ),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.volume_up),
-          label: const Text('تجربة الصوت'),
-          onPressed: () => testSalawat(_soundOnly),
-        ),
+        if (_mode != 2)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.volume_up),
+            label: const Text('تجربة الصوت'),
+            onPressed: () =>
+                testSalawat(_mode == 1, widget.settings.vibration),
+          ),
         _save(
           context,
           () => widget.settings.saveSalawat(
@@ -315,10 +320,138 @@ class _SalawatPageState extends State<SalawatPage> {
             sleep: _sleep,
             from: _from,
             to: _to,
-            soundOnly: _soundOnly,
+            mode: _mode,
           ),
         ),
       ]),
+    );
+  }
+}
+
+class AdhkarReminderPage extends StatefulWidget {
+  const AdhkarReminderPage({super.key, required this.settings});
+  final AppSettings settings;
+
+  @override
+  State<AdhkarReminderPage> createState() => _AdhkarReminderPageState();
+}
+
+class _AdhkarReminderPageState extends State<AdhkarReminderPage> {
+  late bool _morning = widget.settings.morningAdhkar;
+  late bool _evening = widget.settings.eveningAdhkar;
+  late int _morningAt = widget.settings.morningTime;
+  late int _eveningAt = widget.settings.eveningTime;
+
+  Widget _card(String title, IconData icon, bool enabled, int value,
+      ValueChanged<bool> onToggle, ValueChanged<int> onTime) {
+    final time = TimeOfDay(hour: value ~/ 60, minute: value % 60);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(children: [
+        SwitchListTile(
+          secondary: Icon(icon),
+          title: Text(title),
+          value: enabled,
+          onChanged: onToggle,
+        ),
+        if (enabled)
+          ListTile(
+            title: const Text('وقت التذكير'),
+            trailing: OutlinedButton(
+              onPressed: () async {
+                final picked =
+                    await showTimePicker(context: context, initialTime: time);
+                if (picked != null && mounted) {
+                  onTime(picked.hour * 60 + picked.minute);
+                }
+              },
+              child: Text(time.format(context)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('تذكير الأذكار')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        _card('أذكار الصباح', Icons.wb_sunny_outlined, _morning, _morningAt,
+            (v) => setState(() => _morning = v),
+            (v) => setState(() => _morningAt = v)),
+        _card('أذكار المساء', Icons.nights_stay_outlined, _evening, _eveningAt,
+            (v) => setState(() => _evening = v),
+            (v) => setState(() => _eveningAt = v)),
+        _save(
+          context,
+          () => widget.settings.saveAdhkarReminders(
+            morning: _morning,
+            evening: _evening,
+            morningAt: _morningAt,
+            eveningAt: _eveningAt,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+const methodNames = <CalculationMethod, String>{
+  CalculationMethod.egyptian: 'الهيئة المصرية العامة للمساحة',
+  CalculationMethod.umm_al_qura: 'أم القرى - مكة المكرمة',
+  CalculationMethod.muslim_world_league: 'رابطة العالم الإسلامي',
+  CalculationMethod.dubai: 'دبي',
+  CalculationMethod.kuwait: 'الكويت',
+  CalculationMethod.qatar: 'قطر',
+  CalculationMethod.karachi: 'جامعة العلوم الإسلامية - كراتشي',
+  CalculationMethod.north_america: 'أمريكا الشمالية (ISNA)',
+  CalculationMethod.moon_sighting_committee: 'لجنة رؤية الهلال',
+  CalculationMethod.singapore: 'سنغافورة وجنوب شرق آسيا',
+};
+
+class CalculationPage extends StatelessWidget {
+  const CalculationPage({super.key, required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget option(String title, bool selected, VoidCallback onTap) => Card(
+          margin: const EdgeInsets.only(bottom: 6),
+          color: selected ? scheme.primaryContainer : null,
+          child: ListTile(
+            title: Text(title),
+            trailing:
+                selected ? Icon(Icons.check_circle, color: scheme.primary) : null,
+            onTap: onTap,
+          ),
+        );
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(text,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        );
+
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: const Text('طريقة الحساب')),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          heading('حساب وقت العصر'),
+          option('الجمهور (الشافعي والمالكي والحنبلي)', !settings.hanafiAsr,
+              () => settings.setFlag('hanafi', false)),
+          option('الحنفي', settings.hanafiAsr,
+              () => settings.setFlag('hanafi', true)),
+          heading('طريقة حساب المواقيت'),
+          option('تلقائي حسب المدينة', settings.method == null,
+              () => settings.setMethod(null)),
+          for (final entry in methodNames.entries)
+            option(entry.value, settings.method == entry.key,
+                () => settings.setMethod(entry.key)),
+        ]),
+      ),
     );
   }
 }

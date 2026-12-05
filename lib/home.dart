@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'city_picker.dart';
 import 'date_banner.dart';
 import 'hadith.dart';
 import 'prayer_card.dart';
@@ -55,6 +56,7 @@ class _HomePageState extends State<HomePage> {
           remaining: remaining,
           progress: progress,
           color: widget.settings.color,
+          onCityTap: () => showCityPicker(context, widget.settings),
         ),
         const SizedBox(height: 12),
         TimesList(prayers: prayersFor(city, now), next: next),
