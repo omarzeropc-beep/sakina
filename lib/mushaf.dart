@@ -163,8 +163,9 @@ class _ReaderState extends State<_Reader> {
                 itemBuilder: (context, i) {
                   final start = quran.getPageNumber(i + 1, 1);
                   return ListTile(
-                    tileColor:
-                        current == i + 1 ? scheme.primaryContainer : null,
+                    tileColor: current == i + 1
+                        ? scheme.primary.withValues(alpha: 0.16)
+                        : null,
                     leading: CircleAvatar(child: Text('${i + 1}')),
                     title: Text('سورة ${quran.getSurahNameArabic(i + 1)}',
                         style: const TextStyle(

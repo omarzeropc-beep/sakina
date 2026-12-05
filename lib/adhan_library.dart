@@ -178,7 +178,7 @@ class _AdhanLibraryPageState extends State<AdhanLibraryPage> {
                           : widget.settings.muezzin);
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
-                color: chosen ? scheme.primaryContainer : null,
+                color: chosen ? scheme.primary.withValues(alpha: 0.16) : null,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(children: [

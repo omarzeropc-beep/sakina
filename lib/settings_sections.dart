@@ -419,7 +419,7 @@ class CalculationPage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     Widget option(String title, bool selected, VoidCallback onTap) => Card(
           margin: const EdgeInsets.only(bottom: 6),
-          color: selected ? scheme.primaryContainer : null,
+          color: selected ? scheme.primary.withValues(alpha: 0.16) : null,
           child: ListTile(
             title: Text(title),
             trailing:
