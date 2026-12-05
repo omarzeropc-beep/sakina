@@ -90,3 +90,26 @@ jobs:
         with:
           name: emulator
           path: emu
+
+  # ينشر ملف التطبيق برابط تحميل عام عند كتابة [release] في رسالة الحفظ.
+  release:
+    needs: apk
+    if: contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sakina-apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # بصمة مفتاح التوقيع الثابت
+          CERT: 7a93809a83f85674caf26f00afc19f523e883d2e652ff64a28698143ae9ccdc5
+        run: |
+          mv Sakina-1.0.apk Sakina.apk
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs Sakina.apk | grep -q "$CERT"
+          gh release create v1.0 Sakina.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "سكينة - الإصدار 1.0" \
+            --notes "تطبيق سكينة: صلاة • ورد • أذكار. لأندرويد. حمّل ملف Sakina.apk ثم ثبّته. صدقة جارية."
