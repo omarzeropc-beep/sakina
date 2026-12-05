@@ -68,6 +68,14 @@ abstract class SakinaWidget(private val layout: Int) : AppWidgetProvider() {
         for (id in ids) {
             val views = RemoteViews(context.packageName, layout)
             if (day != null) bind(views, day)
+            val backgrounds = intArrayOf(
+                R.drawable.widget_bg_0, R.drawable.widget_bg_1, R.drawable.widget_bg_2,
+                R.drawable.widget_bg_3, R.drawable.widget_bg_4
+            )
+            val color = context
+                .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .getLong("flutter.widget_color", 0L).toInt()
+            views.setInt(R.id.root, "setBackgroundResource", backgrounds[color.coerceIn(0, 4)])
             views.setOnClickPendingIntent(R.id.root, open)
             manager.updateAppWidget(id, views)
         }

@@ -209,64 +209,53 @@ class _RecitersPageState extends State<RecitersPage> {
               if (items.isEmpty) {
                 return const Center(child: Text('لا توجد نتائج'));
               }
-              return GridView.builder(
-                padding: const EdgeInsets.all(12),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.95),
+              return ListView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 itemCount: items.length,
                 itemBuilder: (context, i) {
                   final r = items[i];
-                  final name = r['name'] as String;
                   final favorite = _favorites.contains('${r['id']}');
+                  final moshaf = r['moshaf'] as List;
                   return Card(
-                    margin: EdgeInsets.zero,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsetsDirectional.only(
+                          start: 12, end: 4, top: 4, bottom: 4),
+                      leading: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          gradient: LinearGradient(colors: [
+                            scheme.primary,
+                            Color.lerp(scheme.primary, Colors.black, 0.45)!,
+                          ]),
+                        ),
+                        child: const Icon(Icons.mic_rounded,
+                            color: Color(0xFFE8C77A)),
+                      ),
+                      title: Text(r['name'] as String,
+                          style:
+                              const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                          moshaf.length > 1
+                              ? '${moshaf.length} روايات ومصاحف'
+                              : moshaf.first['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      trailing: IconButton(
+                        tooltip: 'المفضلة',
+                        icon: Icon(
+                            favorite
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            color: favorite ? Colors.amber : null),
+                        onPressed: () => _toggle('${r['id']}'),
+                      ),
                       onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                               builder: (_) => _ReciterPage(r))),
-                      child: Stack(children: [
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 34,
-                                    backgroundColor: scheme.primaryContainer,
-                                    child: Text(name.characters.first,
-                                        style: TextStyle(
-                                            fontSize: 28,
-                                            color:
-                                                scheme.onPrimaryContainer)),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(name,
-                                      maxLines: 2,
-                                      textAlign: TextAlign.center,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold)),
-                                ]),
-                          ),
-                        ),
-                        PositionedDirectional(
-                          top: 0,
-                          end: 0,
-                          child: IconButton(
-                            tooltip: 'المفضلة',
-                            icon: Icon(
-                                favorite ? Icons.star : Icons.star_border,
-                                color: favorite ? Colors.amber : null),
-                            onPressed: () => _toggle('${r['id']}'),
-                          ),
-                        ),
-                      ]),
                     ),
                   );
                 },

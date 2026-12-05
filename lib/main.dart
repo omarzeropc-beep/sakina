@@ -37,10 +37,37 @@ class SakinaApp extends StatelessWidget {
   const SakinaApp({super.key, required this.settings});
   final AppSettings settings;
 
-  ThemeData _theme(Brightness brightness) => ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-            seedColor: settings.color, brightness: brightness),
-      );
+  ThemeData _theme(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: settings.color,
+      brightness: brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+    );
+    final light = brightness == Brightness.light;
+    final background = light ? const Color(0xFFF8F5EE) : const Color(0xFF0E1514);
+    return ThemeData(
+      colorScheme: scheme,
+      fontFamily: 'Tajawal',
+      scaffoldBackgroundColor: background,
+      appBarTheme: AppBarTheme(
+        backgroundColor: background,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        titleTextStyle: TextStyle(
+            fontFamily: 'Tajawal',
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: scheme.onSurface),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: light ? Colors.white : const Color(0xFF18211F),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

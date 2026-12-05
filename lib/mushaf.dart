@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qcf_quran/qcf_quran.dart' show QcfPage, QcfThemeData;
 import 'package:quran/quran.dart' as quran;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -155,7 +156,7 @@ class _ReaderState extends State<_Reader> {
               setState(() => _page = i + 1);
               _prefs?.setInt(_pageKey, _page);
             },
-            itemBuilder: (_, i) => _QuranPage(i + 1),
+            itemBuilder: (_, i) => MushafSheet(i + 1),
           ),
         ),
       ),
@@ -185,61 +186,74 @@ class _ReaderState extends State<_Reader> {
   }
 }
 
-class _QuranPage extends StatelessWidget {
-  const _QuranPage(this.page);
+/// صفحة بخط مجمع الملك فهد، بنفس أسطر مصحف المدينة.
+class MushafSheet extends StatelessWidget {
+  const MushafSheet(this.page, {super.key});
   final int page;
+
+  static const _design = Size(392, 760);
 
   @override
   Widget build(BuildContext context) {
-    final data = quran.getPageData(page);
-    final first = data.first;
-    final scheme = Theme.of(context).colorScheme;
-    const style =
-        TextStyle(fontFamily: 'AmiriQuran', fontSize: 23, height: 2.1);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final paper = dark ? const Color(0xFF111312) : const Color(0xFFFFF9EE);
+    final ink = dark ? const Color(0xFFEDE6D6) : const Color(0xFF14110C);
+    const frame = Color(0xFFA98B55);
+    final first = quran.getPageData(page).first;
+    final label = TextStyle(
+        fontFamily: 'AmiriQuran', fontSize: 15, height: 1.6, color: ink);
 
-    Widget frame(String text) => Container(
-          width: double.infinity,
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+    Widget bar(Widget child) => Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
           decoration: BoxDecoration(
-            color: scheme.secondaryContainer,
-            border: Border.all(color: scheme.outline, width: 2),
-            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: frame),
+            borderRadius: BorderRadius.circular(8),
           ),
-          child: Text(text, textAlign: TextAlign.center, style: style),
+          child: child,
         );
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(14),
+    return ColoredBox(
+      color: paper,
       child: Column(children: [
-        Row(
+        bar(Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('الجزء '
-                '${quran.getJuzNumber(first['surah'], first['start'])}'),
-            Text('سورة ${quran.getSurahNameArabic(first['surah'])}'),
+            Text(
+                'الجزء ${quran.getJuzNumber(first['surah'], first['start'])}',
+                style: label),
+            Text('سورة ${quran.getSurahNameArabic(first['surah'])}',
+                style: label),
           ],
-        ),
-        for (final part in data) ...[
-          if (part['start'] == 1) ...[
-            frame('سورة ${quran.getSurahNameArabic(part['surah'])}'),
-            if (part['surah'] != 1 && part['surah'] != 9)
-              const Text(quran.basmala, style: style),
-          ],
-          Text(
-            [
-              for (var v = part['start'] as int; v <= part['end']; v++)
-                '${quran.getVerse(part['surah'], v)} '
-                    '${quran.getVerseEndSymbol(v)}',
-            ].join(' '),
-            textAlign: TextAlign.justify,
-            style: style,
+        )),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              child: SizedBox.fromSize(
+                size: _design,
+                // مقاس ثابت ثم تكبير، حتى لا تنكسر الأسطر.
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                      size: _design,
+                      padding: EdgeInsets.zero,
+                      textScaler: TextScaler.noScaling),
+                  child: QcfPage(
+                    pageNumber: page,
+                    theme: QcfThemeData(
+                      pageBackgroundColor: paper,
+                      verseTextColor: ink,
+                      basmalaColor: ink,
+                      headerTextColor: const Color(0xFF14110C),
+                      verseNumberColor: frame,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Text('$page'),
         ),
+        bar(Text('$page', style: label)),
       ]),
     );
   }

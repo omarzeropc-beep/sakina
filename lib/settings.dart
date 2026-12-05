@@ -24,7 +24,7 @@ const cities = <City>[
 ];
 
 const themeColors = <Color>[
-  Color(0xFF0F6B5C),
+  Color(0xFF0E5C4C),
   Color(0xFF1D4E89),
   Color(0xFF6B3FA0),
   Color(0xFF8A5A2B),

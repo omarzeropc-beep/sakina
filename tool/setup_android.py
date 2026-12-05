@@ -8,7 +8,8 @@ main = app / 'src/main'
 
 manifest = main / 'AndroidManifest.xml'
 text = manifest.read_text(encoding='utf-8')
-text = text.replace('android:label="sakina"', 'android:label="سكينة"')
+text = text.replace('android:label="sakina"',
+                    'android:label="سكينة" android:usesCleartextTraffic="true"')
 
 permissions = ''.join(
     f'    <uses-permission android:name="android.permission.{p}"/>\n'

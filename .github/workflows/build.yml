@@ -19,6 +19,14 @@ jobs:
           flutter create --platforms=android --org com.omarhussein .
           python3 tool/setup_android.py
       - run: flutter pub get
+      - name: Screenshots
+        continue-on-error: true
+        run: flutter test --update-goldens test/screens_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: test/shots
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:

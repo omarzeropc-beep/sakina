@@ -8,35 +8,43 @@ class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.settings});
   final AppSettings settings;
 
+  void _open(BuildContext context, String title,
+      List<Widget> Function(BuildContext) children) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: ListView(
+              padding: const EdgeInsets.all(16), children: children(context)),
+        ),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    Widget group(String title, IconData icon, List<Widget> children) => Card(
-          margin: const EdgeInsets.only(bottom: 14),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: scheme.primaryContainer,
-                    child: Icon(icon,
-                        size: 20, color: scheme.onPrimaryContainer),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.bold)),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              ...children,
-            ]),
+    Widget item(IconData icon, String title, String subtitle,
+            VoidCallback onTap) =>
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            leading: CircleAvatar(
+              radius: 24,
+              backgroundColor: scheme.primary,
+              child: Icon(icon, color: scheme.onPrimary),
+            ),
+            title: Text(title,
+                style: const TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.bold)),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onTap,
           ),
         );
 
@@ -45,20 +53,30 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(14),
         children: [
-          group('الموقع', Icons.location_on_outlined, [
-            ListTile(
-              title: const Text('المدينة'),
-              trailing: DropdownButton<String>(
-                value: settings.city.name,
-                items: [
-                  for (final c in cities)
-                    DropdownMenuItem(value: c.name, child: Text(c.name)),
-                ],
-                onChanged: (name) => settings.setCity(name!),
-              ),
-            ),
-          ]),
-          group('المظهر', Icons.palette_outlined, [
+          item(
+              Icons.location_on_outlined,
+              'المدينة',
+              settings.city.name,
+              () => _open(
+                  context,
+                  'المدينة',
+                  (context) => [
+                        for (final c in cities)
+                          Card(
+                            child: ListTile(
+                              title: Text(c.name),
+                              trailing: c.name == settings.city.name
+                                  ? const Icon(Icons.check_circle)
+                                  : null,
+                              onTap: () => settings.setCity(c.name),
+                            ),
+                          ),
+                      ])),
+          item(
+              Icons.palette_outlined,
+              'المظهر والألوان',
+              settings.themeMode == ThemeMode.dark ? 'داكن' : 'فاتح',
+              () => _open(context, 'المظهر والألوان', (context) => [
             SegmentedButton<ThemeMode>(
               segments: const [
                 ButtonSegment(
@@ -92,10 +110,13 @@ class SettingsPage extends StatelessWidget {
                   ),
               ],
             ),
-          ]),
-          group('صوت المؤذن', Icons.volume_up_outlined,
-              [MuezzinSettings(settings: settings)]),
-          group('التنبيهات', Icons.notifications_active_outlined, [
+                  ])),
+          item(Icons.volume_up_outlined, 'المؤذن', 'صوت الأذان ومكتبة الأذان',
+              () => _open(context, 'المؤذن',
+                  (context) => [MuezzinSettings(settings: settings)])),
+          item(Icons.notifications_active_outlined, 'التنبيهات',
+              'الأذان والإقامة والصلاة على النبي',
+              () => _open(context, 'التنبيهات', (context) => [
             SwitchListTile(
               title: const Text('الأذان'),
               value: settings.adhanAlerts,
@@ -123,21 +144,27 @@ class SettingsPage extends StatelessWidget {
               value: settings.salawatAlerts,
               onChanged: (v) => settings.setFlag('salawat', v),
             ),
-          ]),
-          group('الودجيت', Icons.widgets_outlined, [
-            ListTile(
-              title: const Text('إضافة ودجيت إلى الشاشة الرئيسية'),
-              trailing: const Icon(Icons.chevron_left),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const WidgetsPage())),
-            ),
-          ]),
-          group('قريباً', Icons.hourglass_empty, const [
-            ListTile(leading: Icon(Icons.explore_outlined), title: Text('القبلة')),
-            ListTile(
-                leading: Icon(Icons.local_library_outlined),
-                title: Text('كتب إسلامية')),
-          ]),
+                  ])),
+          item(
+              Icons.widgets_outlined,
+              'الودجيت',
+              'الإضافة إلى الشاشة الرئيسية والألوان',
+              () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const WidgetsPage()))),
+          item(
+              Icons.info_outline,
+              'عن التطبيق',
+              'صدقة جارية • قريباً: القبلة والكتب',
+              () => _open(context, 'عن التطبيق', (context) => [
+                    Image.asset('assets/logo.png', height: 160),
+                    const Text(
+                      'سكينة\nصدقة جارية لأبي وأمي وزوجتي وأهلي\n'
+                      'تطوير التطبيق: Omar Hussein\n\n'
+                      'قريباً: القبلة، كتب إسلامية',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 18, height: 2),
+                    ),
+                  ])),
         ],
       ),
     );
