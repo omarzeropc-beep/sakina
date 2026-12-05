@@ -238,7 +238,8 @@ class _ReaderState extends State<_Reader> {
                         Text('سورة ${quran.getSurahNameArabic(surah)}',
                             style: const TextStyle(
                                 fontFamily: 'AmiriQuran',
-                                fontSize: 22,
+                                fontSize: 20,
+                                height: 1.9,
                                 color: gold)),
                         Text('صفحة $_page',
                             style: const TextStyle(color: Colors.white)),

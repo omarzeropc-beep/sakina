@@ -62,7 +62,7 @@ class HadithCard extends StatelessWidget {
                   color: scheme.primary,
                   borderRadius: BorderRadius.circular(30),
                 ),
-                child: Text('✦  حديث اليوم  ✦',
+                child: Text('حديث اليوم',
                     style: TextStyle(
                         color: scheme.onPrimary,
                         fontSize: 17,
