@@ -121,6 +121,10 @@ class AdhanService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // أي تذكير يأتي أثناء الأذان لا يقطعه.
+        if (adhan && player?.isPlaying == true && !intent.getBooleanExtra("adhan", false)) {
+            return START_NOT_STICKY
+        }
         title = intent.getStringExtra("title") ?: "سكينة"
         body = intent.getStringExtra("body") ?: ""
         adhan = intent.getBooleanExtra("adhan", false)

@@ -10,6 +10,7 @@ import 'package:sakina/adhkar_home.dart';
 import 'package:sakina/calendar.dart';
 import 'package:sakina/settings_sections.dart';
 import 'package:sakina/main.dart';
+import 'package:sakina/muezzin_settings.dart';
 import 'package:sakina/mushaf.dart';
 import 'package:sakina/settings.dart';
 import 'package:sakina/settings_page.dart';
@@ -31,10 +32,13 @@ void main() {
   });
 
   Future<void> shot(WidgetTester tester, String name,
-      Widget Function(AppSettings) screen) async {
-    tester.view.physicalSize = const Size(1080, 2340);
+      Widget Function(AppSettings) screen,
+      {double height = 2340,
+      Map<String, Object> prefs = const {},
+      Future<void> Function()? act}) async {
+    tester.view.physicalSize = Size(1080, height);
     tester.view.devicePixelRatio = 2.75;
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(prefs);
     final settings = AppSettings(await SharedPreferences.getInstance());
     final app = SakinaApp(settings: settings);
     late ThemeData theme;
@@ -53,6 +57,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     });
     await tester.pump(const Duration(seconds: 1));
+    if (act != null) await act();
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
     await tester.pumpWidget(const SizedBox());
@@ -60,6 +65,35 @@ void main() {
   }
 
   testWidgets('home', (t) => shot(t, 'home', (s) => HomePage(settings: s)));
+  testWidgets(
+      'home full',
+      (t) => shot(t, 'home_full', (s) => HomePage(settings: s), height: 3900));
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  for (final index in [false, true]) {
+    final name = index ? 'reader_index' : 'reader_bars';
+    testWidgets(
+        name,
+        (t) => shot(t, name, (s) => const MushafPage(),
+                prefs: {'mushaf_page': 604, 'mushaf_wird': 604}, act: () async {
+              await t.tap(find.text('آخر قراءة (604)'));
+              await settle(t);
+              await t.tapAt(const Offset(196, 425));
+              await settle(t);
+              if (index) {
+                await t.tap(find.byTooltip('الفهرس'));
+                await settle(t);
+              }
+            }));
+  }
+  testWidgets(
+      'iqama', (t) => shot(t, 'iqama', (s) => IqamaPage(settings: s)));
+  testWidgets(
+      'muezzin', (t) => shot(t, 'muezzin', (s) => MuezzinPage(settings: s)));
   testWidgets('settings',
       (t) => shot(t, 'settings', (s) => SettingsPage(settings: s)));
   testWidgets('tasbih', (t) => shot(t, 'tasbih', (s) => const TasbihPage()));

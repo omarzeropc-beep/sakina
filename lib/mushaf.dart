@@ -137,26 +137,47 @@ class _ReaderState extends State<_Reader> {
   }
 
   Future<void> _index() async {
+    final wird = _prefs?.getInt(_wirdKey);
+    final current = quran.getPageData(_page).first['surah'] as int;
     final page = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.75,
-        child: ListView.builder(
-          itemCount: 114,
-          itemBuilder: (context, i) {
-            final start = quran.getPageNumber(i + 1, 1);
-            return ListTile(
-              leading: CircleAvatar(child: Text('${i + 1}')),
-              title: Text('سورة ${quran.getSurahNameArabic(i + 1)}',
-                  style: const TextStyle(
-                      fontFamily: 'AmiriQuran', fontSize: 20)),
-              trailing: Text('ص $start'),
-              onTap: () => Navigator.pop(context, start),
-            );
-          },
-        ),
-      ),
+      builder: (context) {
+        final scheme = Theme.of(context).colorScheme;
+        return SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.75,
+          child: Column(children: [
+            if (wird != null)
+              ListTile(
+                tileColor: const Color(0xFFB3261E),
+                textColor: Colors.white,
+                iconColor: Colors.white,
+                leading: const Icon(Icons.bookmark_rounded),
+                title: const Text('علامة الحفظ'),
+                trailing: Text('ص $wird'),
+                onTap: () => Navigator.pop(context, wird),
+              ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: 114,
+                itemBuilder: (context, i) {
+                  final start = quran.getPageNumber(i + 1, 1);
+                  return ListTile(
+                    tileColor:
+                        current == i + 1 ? scheme.primaryContainer : null,
+                    leading: CircleAvatar(child: Text('${i + 1}')),
+                    title: Text('سورة ${quran.getSurahNameArabic(i + 1)}',
+                        style: const TextStyle(
+                            fontFamily: 'AmiriQuran', fontSize: 20)),
+                    trailing: Text('ص $start'),
+                    onTap: () => Navigator.pop(context, start),
+                  );
+                },
+              ),
+            ),
+          ]),
+        );
+      },
     );
     if (page != null) _controller.jumpToPage(page - 1);
   }
