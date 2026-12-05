@@ -22,6 +22,9 @@ jobs:
       - name: Screenshots
         continue-on-error: true
         run: flutter test --update-goldens test/screens_test.dart
+      - name: Print screenshots
+        continue-on-error: true
+        run: for f in test/shots/*.png; do echo "SHOT $(basename $f) $(base64 -w0 $f)"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
