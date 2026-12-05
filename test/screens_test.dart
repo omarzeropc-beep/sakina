@@ -58,7 +58,7 @@ void main() {
   testWidgets('home', (t) => shot(t, 'home', (s) => HomePage(settings: s)));
   testWidgets('settings',
       (t) => shot(t, 'settings', (s) => SettingsPage(settings: s)));
-  for (final page in [1, 3, 604]) {
+  for (final page in [2, 106, 587, 602, 604]) {
     testWidgets('mushaf $page',
         (t) => shot(t, 'mushaf_$page', (s) => Scaffold(body: MushafSheet(page))));
   }

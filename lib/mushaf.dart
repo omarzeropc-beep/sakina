@@ -191,7 +191,6 @@ class MushafSheet extends StatelessWidget {
   const MushafSheet(this.page, {super.key});
   final int page;
 
-  static const _design = Size(392, 760);
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +198,11 @@ class MushafSheet extends StatelessWidget {
     final paper = dark ? const Color(0xFF111312) : const Color(0xFFFFF9EE);
     final ink = dark ? const Color(0xFFEDE6D6) : const Color(0xFF14110C);
     const frame = Color(0xFFA98B55);
-    final first = quran.getPageData(page).first;
+    final parts = quran.getPageData(page);
+    final first = parts.first;
+    // كل عنوان سورة يأخذ مساحة إضافية، فنطيل الصفحة حتى لا تُقص.
+    final headers = parts.where((p) => p['start'] == 1).length;
+    final design = Size(392, 760 + (headers > 1 ? (headers - 1) * 75.0 : 0));
     final label = TextStyle(
         fontFamily: 'AmiriQuran', fontSize: 15, height: 1.6, color: ink);
 
@@ -231,11 +234,11 @@ class MushafSheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: FittedBox(
               child: SizedBox.fromSize(
-                size: _design,
+                size: design,
                 // مقاس ثابت ثم تكبير، حتى لا تنكسر الأسطر.
                 child: MediaQuery(
                   data: MediaQuery.of(context).copyWith(
-                      size: _design,
+                      size: design,
                       padding: EdgeInsets.zero,
                       textScaler: TextScaler.noScaling),
                   child: QcfPage(

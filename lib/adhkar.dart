@@ -162,7 +162,8 @@ class _DhikrPageState extends State<DhikrPage> {
               ),
             ),
             const SizedBox(width: 10),
-            Text('${_index + 1} / ${items.length}'),
+            Text('${_index + 1} / ${items.length}',
+                textDirection: TextDirection.ltr),
           ]),
         ),
         Expanded(
