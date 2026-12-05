@@ -24,6 +24,8 @@ jobs:
       - run: flutter pub get
       - name: Screenshots
         continue-on-error: true
+        env:
+          TZ: Africa/Cairo
         run: flutter test --update-goldens test/screens_test.dart
       - name: Print screenshots
         continue-on-error: true

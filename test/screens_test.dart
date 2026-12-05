@@ -15,6 +15,7 @@ import 'package:sakina/mushaf.dart';
 import 'package:sakina/settings.dart';
 import 'package:sakina/settings_page.dart';
 import 'package:sakina/home.dart';
+import 'package:sakina/shell.dart';
 import 'package:sakina/widgets_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,6 +96,8 @@ void main() {
       'iqama', (t) => shot(t, 'iqama', (s) => IqamaPage(settings: s)));
   testWidgets(
       'muezzin', (t) => shot(t, 'muezzin', (s) => MuezzinPage(settings: s)));
+  testWidgets(
+      'shell', (t) => shot(t, 'shell', (s) => Shell(settings: s)));
   testWidgets('settings full',
       (t) => shot(t, 'settings_full', (s) => SettingsPage(settings: s), height: 3700));
   testWidgets('adhkar home',
