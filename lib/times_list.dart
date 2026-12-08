@@ -26,7 +26,7 @@ class TimesList extends StatelessWidget {
         for (final p in prayers)
           Expanded(
             child: Builder(builder: (context) {
-              final active = p.time == next.time;
+              final active = p.name == next.name;
               final color = active ? scheme.onPrimary : scheme.onSurface;
               return Opacity(
                 opacity: !active && p.time.isBefore(now) ? 0.5 : 1,
@@ -67,7 +67,7 @@ class TimesList extends StatelessWidget {
     return Column(children: [
       for (final p in prayers)
         Builder(builder: (context) {
-          final active = p.time == next.time;
+          final active = p.name == next.name;
           final color = active ? scheme.onPrimary : scheme.onSurface;
           return Opacity(
             opacity: !active && p.time.isBefore(now) ? 0.5 : 1,

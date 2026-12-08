@@ -1,11 +1,12 @@
 // يتأكد أن روابط التفسير وصوت الآيات تعمل.
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:sakina/mushaf_data.dart';
 
-Future<void> main() async {
+void main() {
+  test('sources', () async {
   var failed = false;
   for (final source in TafsirSource.values) {
     for (final (s, a) in [(1, 1), (2, 255), (114, 6)]) {
@@ -22,5 +23,6 @@ Future<void> main() async {
   final audio = await http.head(Uri.parse(ayahAudioUrl(2, 255)));
   print('audio HTTP ${audio.statusCode}');
   if (audio.statusCode != 200) failed = true;
-  exit(failed ? 1 : 0);
+  expect(failed, isFalse);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

@@ -23,12 +23,12 @@ jobs:
           python3 tool/setup_android.py
       - run: flutter pub get
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib tool/check_sources.dart
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib tool/check_sources_test.dart
       - name: Unit tests
         run: flutter test test/logic_test.dart
       - name: Tafsir and audio sources
         continue-on-error: true
-        run: dart run tool/check_sources.dart
+        run: flutter test tool/check_sources_test.dart
       - name: Screenshots
         continue-on-error: true
         env:
