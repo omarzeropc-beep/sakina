@@ -20,6 +20,8 @@ import android.provider.MediaStore
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.ByteArrayOutputStream
+import android.graphics.Bitmap
 import com.ryanheise.audioservice.AudioServiceActivity
 
 class MainActivity : AudioServiceActivity() {
@@ -88,6 +90,19 @@ class MainActivity : AudioServiceActivity() {
                             result.success(null)
                         }
                         "pinWidget" -> result.success(pinWidget(arg("name")))
+                        "previewWidget" -> result.success(
+                            png(renderWidget(this, arg("name")))
+                        )
+                        "previewAdhan" -> {
+                            val view = adhanView(
+                                this,
+                                call.argument<Int>("style") ?: 0,
+                                call.argument<Int>("color") ?: 0,
+                                "حان الآن موعد أذان المغرب", "القاهرة"
+                            ) {}
+                            val d = resources.displayMetrics.density
+                            result.success(png(snapshot(view, (360 * d).toInt(), (700 * d).toInt())))
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -95,6 +110,10 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
     }
+
+    private fun png(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().also {
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+    }.toByteArray()
 
     private var locationResult: MethodChannel.Result? = null
 

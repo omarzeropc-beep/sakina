@@ -1,29 +1,22 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'notifications.dart';
 
-enum _Shape { rounded, squircle, leaf, pill, circle, arch }
-
-const _widgets = <(String, String, String, IconData, _Shape)>[
-  ('PrayerWidget', 'الكلاسيكي', '4×3 • ساعة والصلوات الخمس',
-      Icons.view_week, _Shape.rounded),
-  ('NextPrayerWidget', 'المربع', '2×2 • الصلاة القادمة',
-      Icons.access_time_filled, _Shape.squircle),
-  ('PrayerListWidget', 'القائمة', '2×4 • كل المواقيت بالطول',
-      Icons.format_list_bulleted, _Shape.leaf),
-  ('PrayerStripWidget', 'الشريط', '4×1 • سطر واحد',
-      Icons.horizontal_rule, _Shape.pill),
-  ('AnalogPrayerWidget', 'الساعة الدائرية', '2×2 • ساعة بعقارب',
-      Icons.watch_later_outlined, _Shape.circle),
-  ('ArchPrayerWidget', 'المحراب', '3×3 • شريط الوقت المتبقي',
-      Icons.mosque, _Shape.arch),
-  ('RadioWidget', 'مشغّل الإذاعة', '4×2 • تشغيل وإيقاف وتقليب',
-      Icons.radio, _Shape.rounded),
-  ('DateWidget', 'التاريخ', 'هجري وميلادي', Icons.calendar_today,
-      _Shape.rounded),
-  ('HadithWidget', 'حديث اليوم', 'من صحيح البخاري', Icons.format_quote,
-      _Shape.rounded),
+const _widgets = <(String, String, String)>[
+  ('PrayerWidget', 'الكلاسيكي', '4×3 • ساعة والصلوات الخمس'),
+  ('GridPrayerWidget', 'الشبكة', '4×3 • ست خانات للمواقيت'),
+  ('SidePrayerWidget', 'الساعة والمواقيت', '4×2 • ساعة بجانب القائمة'),
+  ('NextPrayerWidget', 'المربع', '2×2 • الصلاة القادمة'),
+  ('PrayerListWidget', 'القائمة', '2×4 • كل المواقيت بالطول'),
+  ('PrayerStripWidget', 'الشريط', '4×1 • سطر واحد'),
+  ('AnalogPrayerWidget', 'الساعة الدائرية', '2×2 • ساعة بعقارب'),
+  ('ArchPrayerWidget', 'المحراب', '3×3 • شريط الوقت المتبقي'),
+  ('RadioWidget', 'مشغّل الإذاعة', '4×2 • تشغيل وإيقاف وتقليب'),
+  ('DateWidget', 'التاريخ', 'هجري وميلادي'),
+  ('HadithWidget', 'حديث اليوم', 'من صحيح البخاري'),
 ];
 
 const _colors = <(Color, Color)>[
@@ -63,7 +56,12 @@ class _WidgetsPageState extends State<WidgetsPage> {
     SharedPreferences.getInstance().then((p) {
       final top = p.getInt('widget_top');
       final i = _colors.indexWhere((c) => c.$1.toARGB32() == top);
-      if (mounted) setState(() => _color = i < 0 ? null : i);
+      if (mounted) {
+        setState(() {
+          _color = i < 0 ? null : i;
+          _hindi = p.getBool('widget_hindi') ?? false;
+        });
+      }
     });
   }
 
@@ -77,7 +75,9 @@ class _WidgetsPageState extends State<WidgetsPage> {
       await prefs.setInt('widget_top', _colors[i].$1.toARGB32());
       await prefs.setInt('widget_bottom', _colors[i].$2.toARGB32());
     }
+    _previews.clear();
     await native.invokeMethod('updateWidgets');
+    if (mounted) setState(() {});
   }
 
   Future<void> _add(String name) async {
@@ -88,56 +88,37 @@ class _WidgetsPageState extends State<WidgetsPage> {
     }
   }
 
-  Widget _preview(_Shape shape, IconData icon, (Color, Color) colors) {
-    final size = switch (shape) {
-      _Shape.pill => const Size(92, 36),
-      _Shape.leaf => const Size(56, 84),
-      _Shape.arch => const Size(72, 84),
-      _ => const Size(72, 72),
-    };
-    final radius = switch (shape) {
-      _Shape.circle || _Shape.pill => BorderRadius.circular(50),
-      _Shape.squircle => BorderRadius.circular(26),
-      _Shape.leaf => const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          bottomRight: Radius.circular(24),
-          topRight: Radius.circular(5),
-          bottomLeft: Radius.circular(5)),
-      _Shape.arch => const BorderRadius.only(
-          topLeft: Radius.circular(36),
-          topRight: Radius.circular(36),
-          bottomLeft: Radius.circular(10),
-          bottomRight: Radius.circular(10)),
-      _Shape.rounded => BorderRadius.circular(16),
-    };
-    return SizedBox(
-      width: 92,
-      child: Center(
-        child: Container(
-          width: size.width,
-          height: size.height,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: const Color(0xFFE8C77A)),
-            gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [colors.$1, colors.$2]),
-          ),
-          child: Icon(icon, color: const Color(0xFFE8C77A), size: 26),
-        ),
-      ),
-    );
+  bool _hindi = false;
+  final _previews = <String, Future<Uint8List?>>{};
+
+  Future<void> _setDigits(bool hindi) async {
+    setState(() {
+      _hindi = hindi;
+      _previews.clear();
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('widget_hindi', hindi);
+    await native.invokeMethod('updateWidgets');
   }
 
   @override
   Widget build(BuildContext context) {
-    final shown = _color == null ? _colors.first : _colors[_color!];
     return Scaffold(
       appBar: AppBar(title: const Text('الودجيت')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const Text('شكل الأرقام في الودجيت', textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('123')),
+              ButtonSegment(value: true, label: Text('١٢٣')),
+            ],
+            selected: {_hindi},
+            onSelectionChanged: (v) => _setDigits(v.first),
+          ),
+          const SizedBox(height: 10),
           Card(
             child: SwitchListTile(
               title: const Text('اللون يتغير حسب وقت الصلاة'),
@@ -169,27 +150,41 @@ class _WidgetsPageState extends State<WidgetsPage> {
             ],
           ),
           const SizedBox(height: 14),
-          for (final (id, title, subtitle, icon, shape) in _widgets)
+          for (final (id, title, subtitle) in _widgets)
             Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Row(children: [
-                  _preview(shape, icon, shown),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title,
-                            style: const TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.bold)),
-                        Text(subtitle),
-                      ],
+                child: Column(children: [
+                  // صورة الودجيت كما ستظهر على الشاشة.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 230),
+                    child: FutureBuilder(
+                      future: _previews[id] ??= native
+                          .invokeMethod<Uint8List>(
+                              'previewWidget', {'name': id}),
+                      builder: (context, snapshot) => snapshot.data == null
+                          ? const SizedBox(
+                              height: 90, child: Icon(Icons.widgets, size: 40))
+                          : Image.memory(snapshot.data!),
                     ),
                   ),
-                  FilledButton(
-                      onPressed: () => _add(id), child: const Text('إضافة')),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              style: const TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.bold)),
+                          Text(subtitle),
+                        ],
+                      ),
+                    ),
+                    FilledButton(
+                        onPressed: () => _add(id), child: const Text('إضافة')),
+                  ]),
                 ]),
               ),
             ),

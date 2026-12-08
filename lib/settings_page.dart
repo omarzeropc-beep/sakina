@@ -6,6 +6,7 @@ import 'muezzin_settings.dart';
 import 'settings.dart';
 import 'settings_sections.dart';
 import 'share_app.dart';
+import 'whats_new.dart';
 import 'widgets_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -103,6 +104,8 @@ class SettingsPage extends StatelessWidget {
             'عدد المرات ووقت النوم', SalawatPage(settings: settings)),
         item(Icons.widgets_outlined, 'الودجيت', 'الإضافة والألوان',
             const WidgetsPage()),
+        item(Icons.new_releases_outlined, 'ما الجديد', 'مميزات الإصدار $appVersion',
+            const WhatsNewPage()),
         item(Icons.info_outline, 'عن التطبيق', 'سكينة • صدقة جارية',
             const AboutPage()),
         const ShareAppCard(),

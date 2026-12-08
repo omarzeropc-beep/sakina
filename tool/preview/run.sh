@@ -19,6 +19,10 @@ adb shell input tap 686 2160
 shot radio_list 15
 adb shell input tap 540 415
 shot radio_playing 15
+adb shell input keyevent KEYCODE_VOLUME_DOWN
+adb shell input keyevent KEYCODE_VOLUME_UP
+sleep 4
+echo "AFTER VOLUME KEYS:"; adb shell dumpsys media_session | grep -E "state=PlaybackState|state=[0-9A-Z]+" | head -4
 # التلاوات: القراء ثم قارئ ثم سورة
 adb shell input tap 393 2160
 shot reciters 15

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'audio.dart';
 import 'ayah_sheet.dart';
 import 'mushaf_data.dart';
+import 'quran_search.dart';
 import 'wird.dart';
 
 const _pageKey = 'mushaf_page';
@@ -47,10 +48,10 @@ class _MushafPageState extends State<MushafPage> {
     });
   }
 
-  Future<void> _open(int page) async {
+  Future<void> _open(int page, [(int, int)? ayah]) async {
     // التنقل الرئيسي حتى يختفي الشريط السفلي أثناء القراءة.
     await Navigator.of(context, rootNavigator: true)
-        .push(MaterialPageRoute<void>(builder: (_) => _Reader(page)));
+        .push(MaterialPageRoute<void>(builder: (_) => _Reader(page, ayah)));
     if (mounted) setState(() {});
   }
 
@@ -63,7 +64,16 @@ class _MushafPageState extends State<MushafPage> {
         if (quran.getSurahNameArabic(s).contains(_query)) s,
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('المصحف الشريف')),
+      appBar: AppBar(title: const Text('المصحف الشريف'), actions: [
+        IconButton(
+          tooltip: 'البحث بالكلمة',
+          icon: const Icon(Icons.manage_search),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => QuranSearchPage(
+                  onOpen: (s, a) =>
+                      _open(quran.getPageNumber(s, a), (s, a))))),
+        ),
+      ]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -145,8 +155,10 @@ const markColors = {
 };
 
 class _Reader extends StatefulWidget {
-  const _Reader(this.initialPage);
+  const _Reader(this.initialPage, [this.found]);
   final int initialPage;
+  // آية جاءت من البحث فتظلل.
+  final (int, int)? found;
 
   @override
   State<_Reader> createState() => _ReaderState();
@@ -159,12 +171,18 @@ class _ReaderState extends State<_Reader> {
   bool _bars = false;
   bool _zoomed = false;
   int _pointers = 0;
-  (int, int)? _selected;
+  late (int, int)? _selected = widget.found;
 
   bool get _night =>
       _prefs?.getBool('mushaf_night') ??
       Theme.of(context).brightness == Brightness.dark;
   int get _paper => _prefs?.getInt('mushaf_paper') ?? 0;
+  double get _size => _prefs?.getDouble('mushaf_size') ?? 1;
+
+  Future<void> _resize(double value) async {
+    await _prefs?.setDouble('mushaf_size', value.clamp(0.7, 1.0));
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
@@ -179,6 +197,8 @@ class _ReaderState extends State<_Reader> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    // لا مشغل ظاهر خارج المصحف لتلاوة الآيات، فتتوقف عند الخروج.
+    if (isAyahAudio(player.sequenceState)) stopAyahAudio();
     _controller.dispose();
     super.dispose();
   }
@@ -238,6 +258,7 @@ class _ReaderState extends State<_Reader> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, update) {
           Future<void> apply(Future<void> Function() change) async {
@@ -280,7 +301,19 @@ class _ReaderState extends State<_Reader> {
                   ],
                 ),
               ),
-              const Text('للتكبير: باعد بين إصبعين على الصفحة'),
+              ListTile(
+                leading: const Icon(Icons.photo_size_select_small),
+                title: const Text('حجم الصفحة'),
+                subtitle: Slider(
+                  min: 0.7,
+                  max: 1,
+                  divisions: 6,
+                  value: _size,
+                  label: '${(_size * 100).round()}%',
+                  onChanged: (v) => apply(() => _resize(v)),
+                ),
+              ),
+              const Text('أو بإصبعين على الصفحة: باعد للتكبير وقرب للتصغير'),
               const SizedBox(height: 12),
             ]),
           );
@@ -398,7 +431,11 @@ class _ReaderState extends State<_Reader> {
                     onZoom: (z) {
                       if (z != _zoomed) setState(() => _zoomed = z);
                     },
-                    child: RepaintBoundary(
+                    onShrink: (factor) => _resize(_size * factor),
+                    onEnlarge: _size < 1 ? () => _resize(1) : null,
+                    child: Transform.scale(
+                      scale: _size,
+                      child: RepaintBoundary(
                       child: MushafSheet(
                         i + 1,
                         paper: paper,
@@ -406,6 +443,7 @@ class _ReaderState extends State<_Reader> {
                         selected: _selected,
                         onAyah: _ayah,
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -498,6 +536,7 @@ class _ReaderState extends State<_Reader> {
                     page: _page,
                     onPicked: (p) => _controller.jumpToPage(p - 1),
                   ),
+                  const _AyahControls(),
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: gold),
                     icon: const Icon(Icons.bookmarks_outlined),
@@ -513,9 +552,43 @@ class _ReaderState extends State<_Reader> {
           ],
         ]),
       ),
-      bottomNavigationBar: const PlayerBar(),
     );
   }
+}
+
+/// تحكم صغير بتلاوة الآيات، يظهر فقط مع أشرطة المصحف.
+class _AyahControls extends StatelessWidget {
+  const _AyahControls();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+        stream: player.sequenceStateStream,
+        builder: (context, state) {
+          if (!isAyahAudio(state.data)) return const SizedBox.shrink();
+          return StreamBuilder(
+            stream: player.playerStateStream,
+            builder: (context, snapshot) {
+              final playing = snapshot.data?.playing ?? false;
+              return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                IconButton(
+                  tooltip: 'تشغيل أو إيقاف مؤقت',
+                  color: Colors.white,
+                  icon: Icon(playing
+                      ? Icons.pause_circle_outline
+                      : Icons.play_circle_outline),
+                  onPressed: playing ? player.pause : player.play,
+                ),
+                IconButton(
+                  tooltip: 'إيقاف التلاوة',
+                  color: Colors.white,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  onPressed: stopAyahAudio,
+                ),
+              ]);
+            },
+          );
+        },
+      );
 }
 
 /// السحب لا ينقل الصفحات إلا عند رفع الإصبع، حتى لا يثقل الجهاز.
@@ -558,9 +631,16 @@ class _PageSliderState extends State<_PageSlider> {
 }
 
 class _Zoomable extends StatefulWidget {
-  const _Zoomable({super.key, required this.child, required this.onZoom});
+  const _Zoomable(
+      {super.key,
+      required this.child,
+      required this.onZoom,
+      required this.onShrink,
+      this.onEnlarge});
   final Widget child;
   final ValueChanged<bool> onZoom;
+  final ValueChanged<double> onShrink;
+  final VoidCallback? onEnlarge;
 
   @override
   State<_Zoomable> createState() => _ZoomableState();
@@ -569,6 +649,7 @@ class _Zoomable extends StatefulWidget {
 class _ZoomableState extends State<_Zoomable> {
   final _transform = TransformationController();
   bool _zoomed = false;
+  double _pinch = 1;
 
   @override
   void dispose() {
@@ -581,7 +662,21 @@ class _ZoomableState extends State<_Zoomable> {
         transformationController: _transform,
         maxScale: 3,
         panEnabled: _zoomed,
+        onInteractionStart: (_) => _pinch = 1,
+        onInteractionUpdate: (d) {
+          if (d.pointerCount > 1) _pinch = d.scale;
+        },
         onInteractionEnd: (_) {
+          // صفحة مصغرة تعود لحجمها أولاً، ثم يبدأ التكبير.
+          if (!_zoomed && _pinch < 0.92) {
+            widget.onShrink(_pinch);
+            _pinch = 1;
+          } else if (_pinch > 1.08 && widget.onEnlarge != null) {
+            widget.onEnlarge!();
+            _transform.value = Matrix4.identity();
+            _pinch = 1;
+            return;
+          }
           final zoomed = _transform.value.getMaxScaleOnAxis() > 1.02;
           if (!zoomed) _transform.value = Matrix4.identity();
           setState(() => _zoomed = zoomed);

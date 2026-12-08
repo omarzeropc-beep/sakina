@@ -17,6 +17,8 @@ import 'package:sakina/settings_page.dart';
 import 'package:sakina/home.dart';
 import 'package:sakina/shell.dart';
 import 'package:sakina/widgets_page.dart';
+import 'package:sakina/whats_new.dart';
+import 'package:sakina/quran_search.dart';
 import 'package:sakina/wird.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -115,6 +117,12 @@ void main() {
       (s) => const Scaffold(
           body: MushafSheet(3,
               paper: Color(0xFF0D0F0E), ink: Color(0xFFE6DFCF), selected: (2, 7)))));
+  testWidgets('whats new',
+      (t) => shot(t, 'whats_new', (s) => const WhatsNewPage(), height: 3900));
+  testWidgets('search', (t) => shot(t, 'search', (s) => QuranSearchPage(onOpen: (_, __) async {}), act: () async {
+        await t.enterText(find.byType(TextField), 'الصلاة');
+        await t.pump(const Duration(seconds: 1));
+      }));
   testWidgets('settings full',
       (t) => shot(t, 'settings_full', (s) => SettingsPage(settings: s), height: 3700));
   testWidgets('adhkar home',

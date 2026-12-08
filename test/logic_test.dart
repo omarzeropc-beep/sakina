@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sakina/history.dart';
 import 'package:sakina/mushaf_data.dart';
+import 'package:sakina/quran_search.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -31,6 +32,15 @@ void main() {
     expect(markPage(p, MarkType.memorize), 50);
     await setMark(p, MarkType.memorize, null);
     expect(markPage(p, MarkType.memorize), isNull);
+  });
+
+  test('البحث بالكتابة العادية يجد الرسم العثماني', () {
+    expect(searchQuran('الصلاة'), contains((2, 3)));
+    expect(searchQuran('العالمين'), contains((1, 2)));
+    expect(searchQuran('الرحمن الرحيم'), contains((1, 3)));
+    expect(searchQuran('الكتاب'), contains((2, 2)));
+    expect(searchQuran('الزكاة'), contains((2, 43)));
+    expect(searchQuran('قل هو الله أحد'), [(112, 1)]);
   });
 
   test('أحداث اليوم ثم الشهر', () {

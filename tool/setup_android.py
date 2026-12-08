@@ -36,6 +36,8 @@ widgets = ''.join(f'''
     ('PrayerStripWidget', 'سكينة - شريط الصلاة', 'widget_strip'),
     ('AnalogPrayerWidget', 'سكينة - الساعة الدائرية', 'widget_analog'),
     ('ArchPrayerWidget', 'سكينة - المحراب', 'widget_arch'),
+    ('GridPrayerWidget', 'سكينة - شبكة المواقيت', 'widget_grid'),
+    ('SidePrayerWidget', 'سكينة - الساعة والمواقيت', 'widget_side'),
 ])
 
 services = '''

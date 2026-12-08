@@ -6,7 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import java.io.File
@@ -22,16 +22,15 @@ class WidgetPreviewActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(Color.parseColor("#B0B0B0"))
         }
-        for (type in widgetClasses) {
-            val widget = type.getDeclaredConstructor().newInstance()
-            val holder = FrameLayout(this)
-            holder.addView(widget.build(this, null).apply(this, holder))
-            column.addView(
-                holder,
-                LinearLayout.LayoutParams(dp(widget.width), dp(widget.height))
-                    .apply { topMargin = dp(10) }
-            )
-        }
+        val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        fun add(bitmap: Bitmap) = column.addView(
+            ImageView(this).apply { setImageBitmap(bitmap) },
+            LinearLayout.LayoutParams(bitmap.width, bitmap.height).apply { topMargin = dp(10) }
+        )
+        for (type in widgetClasses) add(renderWidget(this, type.simpleName))
+        prefs.edit().putBoolean("flutter.widget_hindi", true).commit()
+        for (name in listOf("GridPrayerWidget", "SidePrayerWidget")) add(renderWidget(this, name))
+        prefs.edit().remove("flutter.widget_hindi").commit()
         setContentView(ScrollView(this).apply { addView(column) })
         column.postDelayed({
             val bitmap = Bitmap.createBitmap(column.width, column.height, Bitmap.Config.ARGB_8888)

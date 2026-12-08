@@ -17,12 +17,25 @@ void main() {
       }
       print('${source.name} $s:$a HTTP ${res.statusCode} ${text.length} '
           '${text.substring(0, text.length.clamp(0, 70))}');
-      if (res.statusCode != 200) failed = true;
+      // التدبر لا يغطي كل آية.
+      if (res.statusCode != 200 && source != TafsirSource.tadabbur) {
+        failed = true;
+      }
     }
   }
-  final audio = await http.head(Uri.parse(ayahAudioUrl(2, 255)));
-  print('audio HTTP ${audio.statusCode}');
-  if (audio.statusCode != 200) failed = true;
+  for (final (folder, _) in ayahReciters) {
+    final audio = await http.head(Uri.parse(ayahAudioUrl(folder, 2, 255)));
+    print('audio $folder HTTP ${audio.statusCode}');
+    if (audio.statusCode != 200) failed = true;
+  }
+  var covered = 0;
+  for (var a = 1; a <= 30; a++) {
+    final res = await http.get(tafsirUri(TafsirSource.tadabbur, 2, a));
+    if (res.statusCode == 200 &&
+        parseTafsir(TafsirSource.tadabbur, utf8.decode(res.bodyBytes))
+            .isNotEmpty) covered++;
+  }
+  print('tadabbur coverage 2:1-30 HTTP $covered of 30');
   expect(failed, isFalse);
   }, timeout: const Timeout(Duration(minutes: 3)));
 }

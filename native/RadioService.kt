@@ -72,9 +72,14 @@ class RadioService : Service() {
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
         .build()
 
-    // تشغيل آخر (التطبيق أو مكالمة) يوقف البث.
+    // مشغل آخر يوقف البث. أما الأذان والمكالمات والإشعارات فتكتمه مؤقتاً فقط.
     private val onFocus = AudioManager.OnAudioFocusChangeListener {
-        if (it < 0) end()
+        when (it) {
+            AudioManager.AUDIOFOCUS_LOSS -> end()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> player?.setVolume(0f, 0f)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> player?.setVolume(0.3f, 0.3f)
+            AudioManager.AUDIOFOCUS_GAIN -> player?.setVolume(1f, 1f)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

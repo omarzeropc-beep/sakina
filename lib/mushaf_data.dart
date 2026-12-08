@@ -99,19 +99,21 @@ class Khatma {
       p.setString('khatma', jsonEncode(toJson()));
 }
 
-enum TafsirSource { muyassar, ibnKathir, saadi, words }
+enum TafsirSource { muyassar, ibnKathir, saadi, words, tadabbur }
 
 const tafsirNames = {
   TafsirSource.muyassar: 'الميسر',
   TafsirSource.ibnKathir: 'ابن كثير',
   TafsirSource.saadi: 'السعدي',
   TafsirSource.words: 'معاني الكلمات',
+  TafsirSource.tadabbur: 'تدبر وعمل',
 };
 
 const _editions = {
   TafsirSource.muyassar: 'ar-tafsir-muyassar',
   TafsirSource.ibnKathir: 'ar-tafsir-ibn-kathir',
   TafsirSource.saadi: 'ar-tafseer-al-saddi',
+  TafsirSource.tadabbur: 'tadabbur-wa-amal',
 };
 
 Uri tafsirUri(TafsirSource source, int surah, int ayah) => Uri.parse(
@@ -138,6 +140,8 @@ Future<String> loadTafsir(TafsirSource source, int surah, int ayah) async {
   final res = await http
       .get(tafsirUri(source, surah, ayah))
       .timeout(const Duration(seconds: 20));
+  // بعض الآيات ليس لها مادة في الكتاب.
+  if (res.statusCode == 404) return '';
   if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
   final body = utf8.decode(res.bodyBytes);
   final text = parseTafsir(source, body);
@@ -145,6 +149,34 @@ Future<String> loadTafsir(TafsirSource source, int surah, int ayah) async {
   return text;
 }
 
-String ayahAudioUrl(int surah, int ayah) =>
-    'https://everyayah.com/data/Alafasy_128kbps/'
+/// قراء الآيات: (مجلد everyayah، الاسم).
+const ayahReciters = <(String, String)>[
+  ('Alafasy_128kbps', 'مشاري العفاسي'),
+  ('Husary_128kbps', 'محمود خليل الحصري'),
+  ('Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي'),
+  ('Abdul_Basit_Murattal_192kbps', 'عبد الباسط عبد الصمد'),
+  ('Abdurrahmaan_As-Sudais_192kbps', 'عبد الرحمن السديس'),
+  ('Saood_ash-Shuraym_128kbps', 'سعود الشريم'),
+  ('MaherAlMuaiqly128kbps', 'ماهر المعيقلي'),
+  ('Yasser_Ad-Dussary_128kbps', 'ياسر الدوسري'),
+  ('Muhammad_Ayyoub_128kbps', 'محمد أيوب'),
+  ('Ghamadi_40kbps', 'سعد الغامدي'),
+];
+
+String ayahAudioUrl(String folder, int surah, int ayah) =>
+    'https://everyayah.com/data/$folder/'
     '${surah.toString().padLeft(3, '0')}${ayah.toString().padLeft(3, '0')}.mp3';
+
+/// يوحد الرسم العثماني وكتابة المستخدم حتى يتطابقا في البحث.
+String normalizeArabic(String text) => text
+    // واو أو ياء فوقها ألف خنجرية تنطق ألفاً (الصلوٰة).
+    .replaceAll(RegExp('\u0648\u0670(?=\u0629)'), 'ا')
+    .replaceAll(
+        RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'),
+        '')
+    .replaceAll(RegExp('[ءأإآٱاٲٳ]'), '')
+    .replaceAll(RegExp('[ىئی]'), 'ي')
+    .replaceAll('ؤ', 'و')
+    .replaceAll('ة', 'ه')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();

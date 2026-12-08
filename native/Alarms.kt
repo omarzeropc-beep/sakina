@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -202,11 +203,21 @@ class AdhanService : Service() {
         ) {
             finish()
         } else {
+            // الأذان يوقف الإذاعة والتلاوة مؤقتاً ثم تعود بعده.
+            if (adhan) holdFocus()
             start(intent.getStringExtra("sound") ?: "")
         }
         if (intent.getBooleanExtra("vibrate", false)) vibrate(this)
         listen(adhan)
         return START_NOT_STICKY
+    }
+
+    private var focus: AudioFocusRequest? = null
+
+    private fun holdFocus() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || focus != null) return
+        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).build()
+            .also { getSystemService(AudioManager::class.java).requestAudioFocus(it) }
     }
 
     private fun listen(enable: Boolean) {
@@ -309,6 +320,9 @@ class AdhanService : Service() {
 
     override fun onDestroy() {
         listen(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
+        }
         player?.release()
         player = null
         super.onDestroy()

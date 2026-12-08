@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:quran/quran.dart' as quran;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio.dart';
 import 'mushaf_data.dart';
@@ -14,6 +15,14 @@ Future<void> showAyahSheet(BuildContext context, int surah, int ayah) =>
       showDragHandle: true,
       builder: (_) => _AyahSheet(surah, ayah),
     );
+
+bool isAyahAudio(SequenceState? state) =>
+    (state?.currentSource?.tag as MediaItem?)?.extras?['ayah'] == true;
+
+Future<void> stopAyahAudio() async {
+  await player.stop();
+  await player.clearAudioSources();
+}
 
 class _AyahSheet extends StatefulWidget {
   const _AyahSheet(this.surah, this.ayah);
@@ -30,18 +39,32 @@ class _AyahSheetState extends State<_AyahSheet> {
 
   Future<String> _load() => loadTafsir(_source, widget.surah, widget.ayah);
 
+  int _reciter = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final i = ayahReciters
+          .indexWhere((r) => r.$1 == p.getString('ayah_reciter'));
+      if (mounted && i >= 0) setState(() => _reciter = i);
+    });
+  }
+
   /// يبدأ من الآية المختارة ويكمل حتى آخر السورة.
   Future<void> _listen() async {
+    final (folder, reciter) = ayahReciters[_reciter];
     final name = 'سورة ${quran.getSurahNameArabic(widget.surah)}';
     try {
       await player.setAudioSources([
         for (var a = widget.ayah; a <= quran.getVerseCount(widget.surah); a++)
           AudioSource.uri(
-            Uri.parse(ayahAudioUrl(widget.surah, a)),
+            Uri.parse(ayahAudioUrl(folder, widget.surah, a)),
             tag: MediaItem(
-                id: ayahAudioUrl(widget.surah, a),
+                id: ayahAudioUrl(folder, widget.surah, a),
                 title: '$name - آية $a',
-                artist: 'مشاري العفاسي'),
+                artist: reciter,
+                extras: const {'ayah': true}),
           ),
       ]);
       player.play();
@@ -52,6 +75,82 @@ class _AyahSheetState extends State<_AyahSheet> {
       }
     }
   }
+
+  Future<void> _pick(int i) async {
+    setState(() => _reciter = i);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('ayah_reciter', ayahReciters[i].$1);
+    if (isAyahAudio(player.sequenceState) && player.playing) await _listen();
+  }
+
+  /// مشغل الآيات: القارئ وأزرار التحكم.
+  Widget _player(ColorScheme scheme) => Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(children: [
+            DropdownButton<int>(
+              isExpanded: true,
+              value: _reciter,
+              items: [
+                for (var i = 0; i < ayahReciters.length; i++)
+                  DropdownMenuItem(
+                      value: i, child: Text('القارئ: ${ayahReciters[i].$2}')),
+              ],
+              onChanged: (i) => _pick(i!),
+            ),
+            StreamBuilder(
+              stream: player.sequenceStateStream,
+              builder: (context, state) {
+                final mine = isAyahAudio(state.data);
+                final title =
+                    (state.data?.currentSource?.tag as MediaItem?)?.title;
+                return Column(children: [
+                  if (mine)
+                    Text(title ?? '',
+                        style: TextStyle(color: scheme.primary)),
+                  Row(
+                    textDirection: TextDirection.ltr,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                          tooltip: 'الآية السابقة',
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          onPressed: mine ? player.seekToPrevious : null),
+                      StreamBuilder(
+                        stream: player.playerStateStream,
+                        builder: (context, snapshot) {
+                          final playing =
+                              mine && (snapshot.data?.playing ?? false);
+                          return IconButton.filled(
+                            tooltip: 'استماع',
+                            iconSize: 34,
+                            icon: Icon(playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded),
+                            onPressed: playing
+                                ? player.pause
+                                : mine
+                                    ? player.play
+                                    : _listen,
+                          );
+                        },
+                      ),
+                      IconButton(
+                          tooltip: 'الآية التالية',
+                          icon: const Icon(Icons.skip_next_rounded),
+                          onPressed: mine ? player.seekToNext : null),
+                      IconButton(
+                          tooltip: 'إيقاف',
+                          icon: const Icon(Icons.stop_rounded),
+                          onPressed: mine ? stopAyahAudio : null),
+                    ],
+                  ),
+                ]);
+              },
+            ),
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -72,13 +171,7 @@ class _AyahSheetState extends State<_AyahSheet> {
                 style: const TextStyle(
                     fontFamily: 'AmiriQuran', fontSize: 22, height: 2.1)),
             const SizedBox(height: 8),
-            Center(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('استماع من هذه الآية'),
-                onPressed: _listen,
-              ),
-            ),
+            _player(scheme),
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.center,
@@ -121,7 +214,6 @@ class _AyahSheetState extends State<_AyahSheet> {
             ),
           ]),
         ),
-        const PlayerBar(),
       ]),
     );
   }

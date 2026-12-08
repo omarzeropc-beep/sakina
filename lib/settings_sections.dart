@@ -1,6 +1,7 @@
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 
+import 'adhan_style.dart';
 import 'notifications.dart';
 import 'settings.dart';
 
@@ -154,6 +155,16 @@ class _AdhanOptionsPageState extends State<AdhanOptionsPage> {
             }
             if (mounted) setState(() {});
           },
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.wallpaper_outlined),
+            title: const Text('شكل شاشة الأذان'),
+            subtitle: const Text('أشكال وألوان'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const AdhanStylePage())),
+          ),
         ),
         const ListTile(
           leading: Icon(Icons.volume_off_outlined),
