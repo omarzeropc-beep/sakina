@@ -34,7 +34,7 @@ Future<void> testAdhan(AppSettings settings, {bool fajr = false}) async {
   });
 }
 
-Future<void> testSalawat(bool soundOnly, bool vibrate) async {
+Future<void> testSalawat(bool soundOnly, bool vibrate, bool inSilent) async {
   await native.invokeMethod('play', {
     'title': 'صلِّ على محمد',
     'body': 'اللهم صل وسلم على نبينا محمد',
@@ -43,6 +43,8 @@ Future<void> testSalawat(bool soundOnly, bool vibrate) async {
     'screen': false,
     'quiet': soundOnly,
     'vibrate': vibrate,
+    'silent': inSilent,
+    'salawat': true,
   });
 }
 
@@ -56,7 +58,10 @@ Future<void> reschedule(AppSettings settings) async {
   final items = <Map<String, Object>>[];
 
   void at(DateTime time, String title, String body, String sound,
-      {bool adhan = false, bool quiet = false, bool notify = false}) {
+      {bool adhan = false,
+      bool quiet = false,
+      bool notify = false,
+      bool salawat = false}) {
     if (!time.isAfter(now)) return;
     items.add({
       'at': time.millisecondsSinceEpoch,
@@ -67,6 +72,8 @@ Future<void> reschedule(AppSettings settings) async {
       'screen': adhan && settings.adhanScreen,
       'quiet': quiet,
       'notify': notify,
+      'salawat': salawat,
+      'silent': salawat && settings.salawatInSilent,
       'vibrate': settings.vibration,
     });
   }
@@ -111,7 +118,8 @@ Future<void> reschedule(AppSettings settings) async {
         at(DateTime(date.year, date.month, date.day, 0, minute),
             'صلِّ على محمد', 'اللهم صل وسلم على نبينا محمد', has('salawat'),
             quiet: settings.salawatMode == 1,
-            notify: settings.salawatMode == 2);
+            notify: settings.salawatMode == 2,
+            salawat: true);
       }
     }
   }

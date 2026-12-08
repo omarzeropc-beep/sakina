@@ -16,10 +16,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -103,6 +105,8 @@ fun loadDay(context: Context): Day? {
     return Day(data.getString("city"), day(0) ?: return null, day(-1), day(1))
 }
 
+private val DARK = Color.parseColor("#2A1B08")
+
 enum class Shape { ROUNDED, SQUIRCLE, LEAF, PILL, CIRCLE, ARCH }
 
 /** ألوان الودجيت: ثابتة من اختيار المستخدم، أو تتغير مع وقت الصلاة. */
@@ -171,7 +175,7 @@ private fun background(
         }
     }
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.shader = LinearGradient(0f, 0f, 0f, hf, colors.first, colors.second, Shader.TileMode.CLAMP)
+    paint.shader = LinearGradient(0f, 0f, wf * 0.6f, hf, colors.first, colors.second, Shader.TileMode.CLAMP)
     canvas.drawPath(path, paint)
 
     // الزخارف داخل الشكل فقط.
@@ -195,6 +199,35 @@ private fun background(
     canvas.drawRect(unit * 1.04f, base - unit * 0.55f, unit * 1.09f, base, paint)
     canvas.drawCircle(unit * 1.065f, base - unit * 0.57f, unit * 0.045f, paint)
 
+    // توهج دافئ أعلى الركن
+    val alpha = Color.alpha(colors.first)
+    paint.shader = RadialGradient(
+        wf * 0.88f, hf * 0.05f, maxOf(wf, hf) * 0.7f,
+        Color.argb(70 * alpha / 255, 255, 226, 160), Color.TRANSPARENT, Shader.TileMode.CLAMP
+    )
+    canvas.drawRect(all, paint)
+    paint.shader = null
+
+    // نقش النجمة الثمانية
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.2f * scale
+    paint.color = Color.argb(26, 255, 226, 160)
+    val step = 46 * scale
+    val half = 11 * scale
+    var y = step / 2
+    while (y < hf) {
+        var x = step / 2
+        while (x < wf) {
+            canvas.drawRect(x - half, y - half, x + half, y + half, paint)
+            canvas.save()
+            canvas.rotate(45f, x, y)
+            canvas.drawRect(x - half, y - half, x + half, y + half, paint)
+            canvas.restore()
+            x += step
+        }
+        y += step
+    }
+
     // إطار ذهبي رفيع
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 3 * scale
@@ -212,6 +245,9 @@ abstract class SakinaWidget(
     abstract fun bind(context: Context, views: RemoteViews, day: Day)
 
     open fun click(context: Context, views: RemoteViews) {}
+
+    /** أحجام النصوص عند المقاس الأصلي، وتكبر أو تصغر مع حجم الودجيت. */
+    open val texts: List<Pair<Int, Float>> = emptyList()
 
     fun build(context: Context, options: Bundle?): RemoteViews {
         val day = loadDay(context)
@@ -233,6 +269,12 @@ abstract class SakinaWidget(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
         )
+        if (w > 0 && h > 0) {
+            val factor = minOf(w.toFloat() / width, h.toFloat() / height).coerceIn(0.75f, 1.8f)
+            for ((id, size) in texts) {
+                views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, size * factor)
+            }
+        }
         if (day != null) bind(context, views, day)
         click(context, views)
         return views
@@ -267,6 +309,7 @@ private fun countdown(views: RemoteViews, at: Long) {
 }
 
 class PrayerWidget : SakinaWidget(R.layout.widget_prayer, Shape.ROUNDED, 320, 200) {
+    override val texts get() = listOf(R.id.clock to 54f, R.id.city to 13f, R.id.date to 13f, R.id.title to 16f, R.id.countdown to 16f, R.id.p0 to 12f, R.id.p1 to 12f, R.id.p2 to 12f, R.id.p3 to 12f, R.id.p4 to 12f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next
         views.setTextViewText(R.id.city, day.city)
@@ -278,6 +321,7 @@ class PrayerWidget : SakinaWidget(R.layout.widget_prayer, Shape.ROUNDED, 320, 20
         val cells = listOf(R.id.p0, R.id.p1, R.id.p2, R.id.p3, R.id.p4)
         day.prayers().filter { it.name != "الشروق" }.zip(cells).forEach { (p, cell) ->
             views.setTextViewText(cell, "${p.name}\n${p.time}")
+            views.setTextColor(cell, if (p.name == next?.name) DARK else Color.WHITE)
             views.setInt(
                 cell, "setBackgroundResource",
                 if (p.name == next?.name) R.drawable.widget_active else 0
@@ -287,6 +331,7 @@ class PrayerWidget : SakinaWidget(R.layout.widget_prayer, Shape.ROUNDED, 320, 20
 }
 
 class NextPrayerWidget : SakinaWidget(R.layout.widget_next, Shape.SQUIRCLE, 160, 160) {
+    override val texts get() = listOf(R.id.clock to 42f, R.id.title to 18f, R.id.body to 14f, R.id.countdown to 15f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next ?: return
         views.setTextViewText(R.id.title, next.name)
@@ -296,6 +341,7 @@ class NextPrayerWidget : SakinaWidget(R.layout.widget_next, Shape.SQUIRCLE, 160,
 }
 
 class PrayerListWidget : SakinaWidget(R.layout.widget_list, Shape.LEAF, 180, 320) {
+    override val texts get() = listOf(R.id.clock to 40f, R.id.date to 11f, R.id.n0 to 14f, R.id.n1 to 14f, R.id.n2 to 14f, R.id.n3 to 14f, R.id.n4 to 14f, R.id.n5 to 14f, R.id.t0 to 14f, R.id.t1 to 14f, R.id.t2 to 14f, R.id.t3 to 14f, R.id.t4 to 14f, R.id.t5 to 14f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next?.name
         views.setTextViewText(R.id.date, day.today.getString("hijri"))
@@ -305,6 +351,9 @@ class PrayerListWidget : SakinaWidget(R.layout.widget_list, Shape.LEAF, 180, 320
         day.prayers().take(6).forEachIndexed { i, p ->
             views.setTextViewText(names[i], p.name)
             views.setTextViewText(times[i], p.time)
+            val color = if (p.name == next) DARK else Color.WHITE
+            views.setTextColor(names[i], color)
+            views.setTextColor(times[i], color)
             views.setInt(
                 rows[i], "setBackgroundResource",
                 if (p.name == next) R.drawable.widget_active else 0
@@ -314,6 +363,7 @@ class PrayerListWidget : SakinaWidget(R.layout.widget_list, Shape.LEAF, 180, 320
 }
 
 class PrayerStripWidget : SakinaWidget(R.layout.widget_strip, Shape.PILL, 340, 72) {
+    override val texts get() = listOf(R.id.clock to 34f, R.id.title to 16f, R.id.body to 13f, R.id.countdown to 18f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next ?: return
         views.setTextViewText(R.id.title, next.name)
@@ -323,6 +373,7 @@ class PrayerStripWidget : SakinaWidget(R.layout.widget_strip, Shape.PILL, 340, 7
 }
 
 class AnalogPrayerWidget : SakinaWidget(R.layout.widget_analog, Shape.CIRCLE, 190, 190) {
+    override val texts get() = listOf(R.id.title to 13f, R.id.countdown to 12f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next ?: return
         views.setTextViewText(R.id.title, "${next.name} ${next.time}")
@@ -331,6 +382,7 @@ class AnalogPrayerWidget : SakinaWidget(R.layout.widget_analog, Shape.CIRCLE, 19
 }
 
 class ArchPrayerWidget : SakinaWidget(R.layout.widget_arch, Shape.ARCH, 220, 250) {
+    override val texts get() = listOf(R.id.clock to 48f, R.id.city to 12f, R.id.title to 23f, R.id.body to 15f, R.id.countdown to 17f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         val next = day.next ?: return
         views.setTextViewText(R.id.city, day.city)
@@ -342,6 +394,7 @@ class ArchPrayerWidget : SakinaWidget(R.layout.widget_arch, Shape.ARCH, 220, 250
 }
 
 class DateWidget : SakinaWidget(R.layout.widget_date, Shape.ROUNDED, 250, 100) {
+    override val texts get() = listOf(R.id.title to 14f, R.id.body to 20f, R.id.date to 13f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         views.setTextViewText(R.id.title, day.today.getString("weekday"))
         views.setTextViewText(R.id.body, day.today.getString("hijri"))
@@ -350,12 +403,14 @@ class DateWidget : SakinaWidget(R.layout.widget_date, Shape.ROUNDED, 250, 100) {
 }
 
 class HadithWidget : SakinaWidget(R.layout.widget_hadith, Shape.ROUNDED, 320, 200) {
+    override val texts get() = listOf(R.id.body to 14f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {
         views.setTextViewText(R.id.body, day.today.getString("hadith"))
     }
 }
 
 class RadioWidget : SakinaWidget(R.layout.widget_radio, Shape.ROUNDED, 320, 130) {
+    override val texts get() = listOf(R.id.title to 15f, R.id.status to 12f)
     override fun bind(context: Context, views: RemoteViews, day: Day) {}
 
     override fun click(context: Context, views: RemoteViews) {

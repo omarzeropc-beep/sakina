@@ -158,6 +158,7 @@ class _AdhanOptionsPageState extends State<AdhanOptionsPage> {
         const ListTile(
           leading: Icon(Icons.volume_off_outlined),
           title: Text('لإسكات الأذان اضغط زر رفع أو خفض الصوت'),
+          subtitle: Text('الأذان يتبع مستوى صوت الوسائط، فتأكد أنه غير صفر'),
         ),
         OutlinedButton.icon(
           icon: const Icon(Icons.play_arrow),
@@ -244,6 +245,7 @@ class _SalawatPageState extends State<SalawatPage> {
   late int _from = widget.settings.sleepFrom;
   late int _to = widget.settings.sleepTo;
   late int _mode = widget.settings.salawatMode;
+  late bool _silent = widget.settings.salawatInSilent;
 
   Widget _time(String label, int value, ValueChanged<int> onChanged) {
     final time = TimeOfDay(hour: value ~/ 60, minute: value % 60);
@@ -305,23 +307,41 @@ class _SalawatPageState extends State<SalawatPage> {
           onSelectionChanged: (s) => setState(() => _mode = s.first),
         ),
         const SizedBox(height: 8),
-        if (_mode != 2)
+        if (_mode != 2) ...[
+          SwitchListTile(
+            title: const Text('التشغيل حتى في الوضع الصامت'),
+            subtitle: const Text('يعمل حينها بمستوى صوت المنبه'),
+            value: _silent,
+            onChanged: (v) => setState(() => _silent = v),
+          ),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('الصوت يتبع مستوى صوت الإشعارات'),
+              subtitle: Text(
+                  'في الصامت أو الاهتزاز لن تسمعه إلا إذا فعلت الخيار السابق'),
+            ),
+          ),
           OutlinedButton.icon(
             icon: const Icon(Icons.volume_up),
             label: const Text('تجربة الصوت'),
             onPressed: () =>
-                testSalawat(_mode == 1, widget.settings.vibration),
+                testSalawat(_mode == 1, widget.settings.vibration, _silent),
           ),
+        ],
         _save(
           context,
-          () => widget.settings.saveSalawat(
+          () async {
+            await widget.settings.setFlag('salawatSilent', _silent);
+            await widget.settings.saveSalawat(
             enabled: _enabled,
             count: _count,
             sleep: _sleep,
             from: _from,
             to: _to,
             mode: _mode,
-          ),
+            );
+          },
         ),
       ]),
     );

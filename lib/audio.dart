@@ -108,9 +108,9 @@ class _RadioPageState extends State<RadioPage> {
               borderRadius: BorderRadius.circular(24),
               onTap: () => _listen(_cairoUrl, _cairoName),
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(14),
                 child: Row(children: [
-                  Icon(Icons.radio, size: 40, color: scheme.onPrimary),
+                  Icon(Icons.radio, size: 32, color: scheme.onPrimary),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(_cairoName,
@@ -379,6 +379,14 @@ class PlayerBar extends StatelessWidget {
     return d.inHours > 0 ? '${d.inHours}:$m:$sec' : '$m:$sec';
   }
 
+  Widget _button(IconData icon, VoidCallback onPressed) => IconButton(
+        visualDensity: VisualDensity.compact,
+        color: Colors.white,
+        icon: Icon(icon),
+        onPressed: onPressed,
+      );
+
+  // مستوى الصوت يتبع صوت الوسائط في الهاتف.
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
@@ -389,127 +397,101 @@ class PlayerBar extends StatelessWidget {
         if (item == null) return const SizedBox.shrink();
         return Container(
           margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(20),
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
               colors: [color, Color.lerp(color, Colors.black, 0.6)!],
             ),
           ),
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              activeTrackColor: const Color(0xFFE8C77A),
-              inactiveTrackColor: Colors.white24,
-              thumbColor: const Color(0xFFE8C77A),
-              thumbShape:
-                  const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape:
-                  const RoundSliderOverlayShape(overlayRadius: 14),
-            ),
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: Colors.white),
-              child: IconTheme(
-                data: const IconThemeData(color: Colors.white),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.bold)),
-                  Text(item.artist ?? '',
-                      style: const TextStyle(color: Colors.white70)),
-                  StreamBuilder(
-                    stream: player.positionStream,
-                    builder: (context, snapshot) {
-                      final total = player.duration;
-                      final pos = snapshot.data ?? Duration.zero;
-                      // البث المباشر ليس له مدة.
-                      if (total == null || total == Duration.zero) {
-                        return const Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Text('● بث مباشر',
-                              style: TextStyle(color: Color(0xFFE8C77A))),
-                        );
-                      }
-                      return Row(
-                          textDirection: TextDirection.ltr,
-                          children: [
-                            Text(_format(pos)),
-                            Expanded(
-                              child: Directionality(
-                                textDirection: TextDirection.ltr,
-                                child: Slider(
-                                  max: total.inMilliseconds.toDouble(),
-                                  value: pos.inMilliseconds
-                                      .clamp(0, total.inMilliseconds)
-                                      .toDouble(),
-                                  onChanged: (v) => player.seek(
-                                      Duration(milliseconds: v.round())),
-                                ),
-                              ),
-                            ),
-                            Text(_format(total)),
-                          ]);
-                    },
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    textDirection: TextDirection.ltr,
-                    children: [
-                      IconButton(
-                          icon: const Icon(Icons.skip_previous_rounded),
-                          onPressed: player.seekToPrevious),
-                      StreamBuilder(
-                        stream: player.playerStateStream,
-                        builder: (context, snapshot) {
-                          final playing = snapshot.data?.playing ?? false;
-                          return IconButton.filled(
-                            iconSize: 34,
-                            style: IconButton.styleFrom(
-                                backgroundColor: const Color(0xFFE8C77A),
-                                foregroundColor: Colors.black),
-                            icon: Icon(playing
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded),
-                            onPressed: playing ? player.pause : player.play,
-                          );
-                        },
-                      ),
-                      IconButton(
-                          icon: const Icon(Icons.skip_next_rounded),
-                          onPressed: player.seekToNext),
-                      IconButton(
-                          icon: const Icon(Icons.stop_rounded),
-                          onPressed: player.stop),
-                    ],
-                  ),
-                  // مستوى الصوت
-                  StreamBuilder(
-                    stream: player.volumeStream,
-                    builder: (context, snapshot) => Row(
-                      textDirection: TextDirection.ltr,
-                      children: [
-                        const Icon(Icons.volume_down_rounded, size: 20),
-                        Expanded(
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Slider(
-                              value: (snapshot.data ?? 1).clamp(0.0, 1.0),
-                              onChanged: player.setVolume,
-                            ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(textDirection: TextDirection.ltr, children: [
+              _button(Icons.skip_previous_rounded, player.seekToPrevious),
+              StreamBuilder(
+                stream: player.playerStateStream,
+                builder: (context, snapshot) {
+                  final playing = snapshot.data?.playing ?? false;
+                  return IconButton.filled(
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFE8C77A),
+                        foregroundColor: Colors.black),
+                    icon: Icon(playing
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded),
+                    onPressed: playing ? player.pause : player.play,
+                  );
+                },
+              ),
+              _button(Icons.skip_next_rounded, player.seekToNext),
+              _button(Icons.stop_rounded, player.stop),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold)),
+                    Text(item.artist ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ]),
+            StreamBuilder(
+              stream: player.positionStream,
+              builder: (context, snapshot) {
+                final total = player.duration;
+                final pos = snapshot.data ?? Duration.zero;
+                const small = TextStyle(color: Colors.white70, fontSize: 11);
+                // البث المباشر ليس له مدة.
+                if (total == null || total == Duration.zero) {
+                  return const Text('● بث مباشر',
+                      style:
+                          TextStyle(color: Color(0xFFE8C77A), fontSize: 11));
+                }
+                return SizedBox(
+                  height: 22,
+                  child: Row(textDirection: TextDirection.ltr, children: [
+                    Text(_format(pos), style: small),
+                    Expanded(
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 2,
+                            activeTrackColor: const Color(0xFFE8C77A),
+                            inactiveTrackColor: Colors.white24,
+                            thumbColor: const Color(0xFFE8C77A),
+                            thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 5),
+                            overlayShape: const RoundSliderOverlayShape(
+                                overlayRadius: 10),
+                          ),
+                          child: Slider(
+                            max: total.inMilliseconds.toDouble(),
+                            value: pos.inMilliseconds
+                                .clamp(0, total.inMilliseconds)
+                                .toDouble(),
+                            onChanged: (v) => player
+                                .seek(Duration(milliseconds: v.round())),
                           ),
                         ),
-                        const Icon(Icons.volume_up_rounded, size: 20),
-                      ],
+                      ),
                     ),
-                  ),
-                ]),
-              ),
+                    Text(_format(total), style: small),
+                  ]),
+                );
+              },
             ),
-          ),
+          ]),
         );
       },
     );

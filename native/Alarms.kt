@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -60,6 +61,8 @@ object Alarms {
                 .putExtra("adhan", item.optBoolean("adhan"))
                 .putExtra("screen", item.optBoolean("screen"))
                 .putExtra("quiet", item.optBoolean("quiet"))
+                .putExtra("silent", item.optBoolean("silent"))
+                .putExtra("salawat", item.optBoolean("salawat"))
                 .putExtra("notify", item.optBoolean("notify"))
                 .putExtra("vibrate", item.optBoolean("vibrate"))
             val operation = pending(context, i, intent)
@@ -155,6 +158,7 @@ class AdhanService : Service() {
     private var screen = false
     private var quiet = false
     private var listening = false
+    private var usage = AudioAttributes.USAGE_MEDIA
 
     // زر رفع أو خفض الصوت يسكت الأذان.
     private val volumeKeys = object : BroadcastReceiver() {
@@ -185,7 +189,21 @@ class AdhanService : Service() {
         } else {
             startForeground(1, notification)
         }
-        start(intent.getStringExtra("sound") ?: "")
+        // التذكير على صوت الإشعارات. في الصامت يعمل على صوت المنبه لو اختار المستخدم ذلك.
+        val muted = getSystemService(AudioManager::class.java).ringerMode !=
+            AudioManager.RINGER_MODE_NORMAL
+        usage = when {
+            adhan -> AudioAttributes.USAGE_MEDIA
+            muted && intent.getBooleanExtra("silent", false) -> AudioAttributes.USAGE_ALARM
+            else -> AudioAttributes.USAGE_NOTIFICATION
+        }
+        if (muted && usage == AudioAttributes.USAGE_NOTIFICATION &&
+            intent.getBooleanExtra("salawat", false)
+        ) {
+            finish()
+        } else {
+            start(intent.getStringExtra("sound") ?: "")
+        }
         if (intent.getBooleanExtra("vibrate", false)) vibrate(this)
         listen(adhan)
         return START_NOT_STICKY
@@ -222,11 +240,7 @@ class AdhanService : Service() {
             player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
-                        // الأذان بصوت المنبه، وغيره يحترم وضع الصامت.
-                        .setUsage(
-                            if (adhan) AudioAttributes.USAGE_ALARM
-                            else AudioAttributes.USAGE_NOTIFICATION
-                        )
+                        .setUsage(usage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hijri/hijri_calendar.dart';
 
 import 'dates.dart';
+import 'history.dart';
 
 // (الشهر الهجري، اليوم، المناسبة)
 const _occasions = [
@@ -23,6 +24,35 @@ class CalendarPage extends StatefulWidget {
 class _CalendarPageState extends State<CalendarPage> {
   bool _hijri = true;
   int _offset = 0;
+
+  Widget _history(int month, int day) {
+    final (today, events) = eventsFor(month, day);
+    final scheme = Theme.of(context).colorScheme;
+    if (events.isEmpty) return const SizedBox.shrink();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.history_edu, color: scheme.primary),
+            const SizedBox(width: 8),
+            Text(
+                today
+                    ? 'حدث في مثل هذا اليوم'
+                    : 'من أحداث شهر ${hijriMonths[month - 1]}',
+                style: const TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.bold)),
+          ]),
+          for (final (m, d, text) in events)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                  '• ${d == 0 || today ? '' : '$d ${hijriMonths[m - 1]}: '}$text'),
+            ),
+        ]),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +144,9 @@ class _CalendarPageState extends State<CalendarPage> {
                 style: const TextStyle(color: Colors.white)),
           ]),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
+        _history(h.hMonth, h.hDay),
+        const SizedBox(height: 10),
         SegmentedButton<bool>(
           segments: const [
             ButtonSegment(value: true, label: Text('هجري')),

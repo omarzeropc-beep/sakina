@@ -1,18 +1,122 @@
-name: Probe
-on: [push]
+name: Build APK
+on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  probe:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android project
+        run: |
+          flutter create --platforms=android --org com.omarhussein .
+          python3 tool/setup_android.py
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Unit tests
+        run: flutter test test/logic_test.dart
+      - name: Tafsir and audio sources
+        continue-on-error: true
+        run: dart run tool/check_sources.dart
+      - name: Screenshots
+        continue-on-error: true
+        env:
+          TZ: Africa/Cairo
+        run: flutter test --update-goldens test/screens_test.dart
+      - name: Print screenshots
+        continue-on-error: true
+        run: ls -l test/shots; for f in test/shots/*.png; do base64 -w 800 $f | sed "s/^/S64 $(basename $f) /"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: test/shots
+      # رقم البناء يزيد دائماً حتى يقبل أندرويد التحديث.
+      - name: Build APK
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=$((100 + GITHUB_RUN_NUMBER))
+      - name: Build App Bundle (Google Play)
+        run: flutter build appbundle --release --build-number=$((100 + GITHUB_RUN_NUMBER))
+      - name: Signature and size
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          ls -l $APK
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs $APK
+          cp $APK Sakina-1.1.apk
+          cp build/app/outputs/bundle/release/app-release.aab Sakina-1.1.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sakina-apk
+          path: Sakina-1.1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sakina-google-play
+          path: Sakina-1.1.aab
+
+  # تجربة التطبيق والودجيت على محاكي أندرويد.
+  emulator:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
       - run: |
-          flutter create --platforms=android . >/dev/null
-          flutter pub get >/dev/null
-          D=$(ls -d ~/.pub-cache/hosted/pub.dev/qcf_quran-*)
-          find $D/lib -name '*.dart' | xargs wc -l
-          cat $D/lib/src/qcf_page.dart $D/lib/src/*theme*.dart | grep -v '^\s*//'
+          flutter create --platforms=android --org com.omarhussein .
+          python3 tool/setup_android.py
+          flutter pub get
+          flutter build apk --debug --target-platform android-x64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          script: sh tool/preview/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: emu
+
+  # ينشر ملف التطبيق برابط تحميل عام عند كتابة [release] في رسالة الحفظ.
+  release:
+    needs: apk
+    if: contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sakina-apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # بصمة مفتاح التوقيع الثابت
+          CERT: 7a93809a83f85674caf26f00afc19f523e883d2e652ff64a28698143ae9ccdc5
+        run: |
+          mv Sakina-1.1.apk Sakina.apk
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs Sakina.apk | grep -q "$CERT"
+          gh release create v1.1 Sakina.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "سكينة - الإصدار 1.1" \
+            --notes "تطبيق سكينة: صلاة • ورد • أذكار. لأندرويد. حمّل ملف Sakina.apk ثم ثبّته. صدقة جارية."

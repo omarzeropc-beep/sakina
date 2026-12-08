@@ -28,77 +28,72 @@ class NextPrayerCard extends StatelessWidget {
         '${two(remaining.inMinutes % 60)}:${two(remaining.inSeconds % 60)}';
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(22),
       child: CustomPaint(
         painter: _MosquePainter(color),
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(12),
           child: DefaultTextStyle.merge(
             style: const TextStyle(color: Colors.white),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // الضغط على المدينة يفتح قائمة الاختيار.
-                GestureDetector(
-                  onTap: onCityTap,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black38,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.location_on_outlined,
-                          color: Colors.white70, size: 20),
-                      const SizedBox(width: 6),
-                      Text(city),
-                      const Icon(Icons.arrow_drop_down, color: Colors.white),
-                    ]),
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('الصلاة القادمة',
+                          style:
+                              TextStyle(color: Colors.white70, fontSize: 12)),
+                      Text(next.name,
+                          style: const TextStyle(
+                              fontSize: 24,
+                              height: 1.3,
+                              fontWeight: FontWeight.bold)),
+                      // الضغط على المدينة يفتح قائمة الاختيار.
+                      GestureDetector(
+                        onTap: onCityTap,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.location_on_outlined,
+                              color: Colors.white70, size: 16),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(city,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13)),
+                          ),
+                          const Icon(Icons.arrow_drop_down,
+                              color: Colors.white, size: 18),
+                        ]),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Text('الصلاة القادمة',
-                    style: TextStyle(color: Colors.white70)),
-                Text(next.name,
-                    style: const TextStyle(
-                        fontSize: 34, fontWeight: FontWeight.bold)),
                 Text(formatTime(next.time),
                     style: const TextStyle(
-                        fontSize: 52, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.black45,
-                    borderRadius: BorderRadius.circular(18),
+                        fontSize: 34, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                const Text('متبقي', style: TextStyle(fontSize: 13)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: progress.clamp(0.0, 1.0),
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(6),
+                    color: const Color(0xFFE8C77A),
+                    backgroundColor: Colors.white24,
                   ),
-                  child: Column(children: [
-                    Row(children: [
-                      const Icon(Icons.hourglass_bottom,
-                          color: Colors.white70, size: 20),
-                      const SizedBox(width: 6),
-                      const Text('متبقي على الأذان'),
-                      const Spacer(),
-                      Text(countdown,
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              fontFeatures: [FontFeature.tabularFigures()])),
-                    ]),
-                    const SizedBox(height: 10),
-                    LinearProgressIndicator(
-                      value: progress.clamp(0.0, 1.0),
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(6),
-                      color: const Color(0xFFE8C77A),
-                      backgroundColor: Colors.white24,
-                    ),
-                  ]),
                 ),
-              ],
-            ),
+                const SizedBox(width: 8),
+                Text(countdown,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: [FontFeature.tabularFigures()])),
+              ]),
+            ]),
           ),
         ),
       ),

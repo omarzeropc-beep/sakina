@@ -44,7 +44,7 @@ class MainActivity : AudioServiceActivity() {
                                 putString("title", arg("title"))
                                 putString("body", arg("body"))
                                 putString("sound", arg("sound"))
-                                for (key in listOf("adhan", "screen", "quiet", "vibrate")) {
+                                for (key in listOf("adhan", "screen", "quiet", "vibrate", "silent", "salawat")) {
                                     putBoolean(key, call.argument<Boolean>(key) ?: false)
                                 }
                             })

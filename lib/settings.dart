@@ -200,6 +200,11 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// عرض المواقيت: أفقي (الأفق) أو رأسي (المئذنة).
+  bool get horizontalTimes => _prefs.getBool('horizontalTimes') ?? false;
+
+  bool get salawatInSilent => _prefs.getBool('salawatSilent') ?? false;
+
   bool get vibration => _prefs.getBool('vibration') ?? true;
 
   bool get morningAdhkar => _prefs.getBool('morning') ?? false;
@@ -299,7 +304,7 @@ class AppSettings extends ChangeNotifier {
         morningAdhkar, eveningAdhkar, morningTime, eveningTime,
         for (var i = 0; i < 5; i++) '${iqamaEnabled(i)}${iqamaMinutes(i)}',
         salawatAlerts, salawatCount, sleepEnabled, sleepFrom, sleepTo,
-        salawatMode,
+        salawatMode, salawatInSilent,
       ].join(' ');
 
   Future<void> setFlag(String key, bool value) async {

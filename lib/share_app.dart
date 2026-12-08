@@ -5,7 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'notifications.dart';
 
-const appVersion = '1.0';
+const appVersion = '1.1';
 
 const _message = 'تطبيق سكينة 🌿 مواقيت الصلاة والأذان والأذكار والمصحف.\n'
     'صدقة جارية، شاركه لتكسب الأجر.';

@@ -59,7 +59,30 @@ class _HomePageState extends State<HomePage> {
           onCityTap: () => showCityPicker(context, widget.settings),
         ),
         const SizedBox(height: 12),
-        TimesList(prayers: prayersFor(city, now), next: next),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [
+            ButtonSegment(
+                value: false,
+                icon: Icon(Icons.view_agenda_outlined),
+                label: Text('المئذنة')),
+            ButtonSegment(
+                value: true,
+                icon: Icon(Icons.view_week_outlined),
+                label: Text('الأفق')),
+          ],
+          selected: {widget.settings.horizontalTimes},
+          onSelectionChanged: (s) async {
+            await widget.settings.setFlag('horizontalTimes', s.first);
+            if (mounted) setState(() {});
+          },
+        ),
+        const SizedBox(height: 10),
+        TimesList(
+            prayers: prayersFor(city, now),
+            next: next,
+            horizontal: widget.settings.horizontalTimes),
         const HadithCard(),
       ],
     ),

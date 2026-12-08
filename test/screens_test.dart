@@ -17,6 +17,7 @@ import 'package:sakina/settings_page.dart';
 import 'package:sakina/home.dart';
 import 'package:sakina/shell.dart';
 import 'package:sakina/widgets_page.dart';
+import 'package:sakina/wird.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -81,7 +82,7 @@ void main() {
     testWidgets(
         name,
         (t) => shot(t, name, (s) => const MushafPage(),
-                prefs: {'mushaf_page': 604, 'mushaf_wird': 604}, act: () async {
+                prefs: {'mushaf_page': 604, 'mark_memorize': 604}, act: () async {
               await t.tap(find.text('آخر قراءة (604)'));
               await settle(t);
               await t.tapAt(const Offset(196, 425));
@@ -98,6 +99,22 @@ void main() {
       'muezzin', (t) => shot(t, 'muezzin', (s) => MuezzinPage(settings: s)));
   testWidgets(
       'shell', (t) => shot(t, 'shell', (s) => Shell(settings: s)));
+  testWidgets(
+      'home horizontal',
+      (t) => shot(t, 'home_horizontal', (s) => HomePage(settings: s),
+          prefs: {'horizontalTimes': true}));
+  testWidgets(
+      'wird new', (t) => shot(t, 'wird_new', (s) => WirdPage(onRead: (_) async {})));
+  testWidgets(
+      'wird today',
+      (t) => shot(t, 'wird_today', (s) => WirdPage(onRead: (_) async {}), prefs: {
+            'khatma': '{"days":30,"next":43,"start":"2026-12-05T00:00:00.000",'
+                '"lastDone":"","finished":2}'
+          }));
+  testWidgets('mushaf night', (t) => shot(t, 'mushaf_night',
+      (s) => const Scaffold(
+          body: MushafSheet(3,
+              paper: Color(0xFF0D0F0E), ink: Color(0xFFE6DFCF), selected: (2, 7)))));
   testWidgets('settings full',
       (t) => shot(t, 'settings_full', (s) => SettingsPage(settings: s), height: 3700));
   testWidgets('adhkar home',

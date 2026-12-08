@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'settings.dart';
+import 'share_app.dart';
 import 'shell.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -90,7 +91,10 @@ class _SplashScreenState extends State<SplashScreen> {
                           letterSpacing: 1.5,
                           fontWeight: FontWeight.bold,
                           color: gold)),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 10),
+                  const Text('الإصدار $appVersion',
+                      style: TextStyle(color: Colors.white54, fontSize: 13)),
+                  const SizedBox(height: 22),
                 ],
               ),
             ),
