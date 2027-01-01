@@ -29,8 +29,9 @@ class MuezzinPage extends StatelessWidget {
               child: ListTile(
                 leading: Icon(Icons.info_outline),
                 title: Text('الصوت المختار هنا هو الذي يؤذن به التطبيق'),
-                subtitle: Text(
-                    'اختر من القائمة، أو افتح مكتبة الأذان لأصوات أكثر'),
+                subtitle: Text(bool.fromEnvironment('PLAY_STORE')
+                    ? 'اختر من القائمة'
+                    : 'اختر من القائمة، أو افتح مكتبة الأذان لأصوات أكثر'),
               ),
             ),
             MuezzinSettings(settings: settings),
@@ -84,6 +85,8 @@ class MuezzinSettings extends StatelessWidget {
         }
 
         return Column(children: [
+          // نسخة جوجل بلاي بدون مكتبة التحميل (حقوق التسجيلات).
+          if (!const bool.fromEnvironment('PLAY_STORE'))
           FilledButton.icon(
             icon: const Icon(Icons.library_music),
             label: const Text('مكتبة الأذان (اختيار أصوات أكثر)'),

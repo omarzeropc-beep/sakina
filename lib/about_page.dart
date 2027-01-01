@@ -67,6 +67,14 @@ class AboutPage extends StatelessWidget {
               ),
           ],
         ),
+        TextButton.icon(
+          icon: const Icon(Icons.privacy_tip_outlined),
+          label: const Text('سياسة الخصوصية'),
+          onPressed: () => native.invokeMethod('openUrl', {
+            'url':
+                'https://github.com/omarzeropc-beep/sakina/blob/play-store/PRIVACY.md'
+          }),
+        ),
         const SizedBox(height: 12),
         Card(
           child: Padding(

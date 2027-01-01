@@ -46,7 +46,9 @@ jobs:
       - name: Build APK
         run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=$((100 + GITHUB_RUN_NUMBER))
       - name: Build App Bundle (Google Play)
-        run: flutter build appbundle --release --build-number=$((100 + GITHUB_RUN_NUMBER))
+        run: |
+          echo '{"base":"","items":[]}' > assets/adhan_catalog.json
+          flutter build appbundle --release --dart-define=PLAY_STORE=true --build-number=$((100 + GITHUB_RUN_NUMBER))
       - name: Signature and size
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
